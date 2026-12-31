@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #0F5C8C;
+  --color-primary-hover: #0B466B;
+  --color-primary-soft: #EBF5FB;
+  --color-bg-page: #F5F7FA;
+  --color-bg-surface: #FFFFFF;
+  --color-border: #D8E1E8;
+  --color-text-primary: #1A2B3C;
+  --color-text-secondary: #4A5D70;
+  --color-success: #16794B;
+  --color-warning: #B45309;
+  --color-danger: #C5221F;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.rx-watermark {
+  position: relative;
+  overflow: hidden;
+}
+.rx-watermark::after {
+  content: attr(data-watermark);
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  font-size: 18px;
+  font-weight: 600;
+  color: rgba(15, 92, 140, 0.12);
+  pointer-events: none;
+  white-space: nowrap;
+}
