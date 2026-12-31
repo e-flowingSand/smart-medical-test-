@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuditLogService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">AuditLogService.java</span></div><h1>AuditLogService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.model.AuditLog;
+import com.smarthealth.model.repo.AuditLogRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class AuditLogService {
+
+    private final AuditLogRepository auditLogRepository;
+    private final PrivacyCryptoService cryptoService;
+
+<span class="fc" id="L15">    public AuditLogService(AuditLogRepository auditLogRepository, PrivacyCryptoService cryptoService) {</span>
+<span class="fc" id="L16">        this.auditLogRepository = auditLogRepository;</span>
+<span class="fc" id="L17">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L18">    }</span>
+
+    public AuditLog record(Long actorId, String actorRole, String action, String resourceType,
+                           String resourceId, String detail, String result) {
+<span class="fc" id="L22">        AuditLog log = new AuditLog();</span>
+<span class="fc" id="L23">        log.setActorId(actorId);</span>
+<span class="pc bpc" id="L24" title="1 of 2 branches missed.">        log.setActorRole(actorRole == null ? &quot;ANONYMOUS&quot; : actorRole);</span>
+<span class="fc" id="L25">        log.setAction(action);</span>
+<span class="fc" id="L26">        log.setResourceType(resourceType);</span>
+<span class="fc" id="L27">        log.setResourceId(resourceId);</span>
+<span class="fc" id="L28">        log.setMaskedDetail(cryptoService.scrubFreeText(detail));</span>
+<span class="fc" id="L29">        log.setResult(result);</span>
+<span class="fc" id="L30">        return auditLogRepository.save(log);</span>
+    }
+
+    public List&lt;AuditLog&gt; latestLogs() {
+<span class="fc" id="L34">        return auditLogRepository.findTop200ByOrderByCreatedAtDesc();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

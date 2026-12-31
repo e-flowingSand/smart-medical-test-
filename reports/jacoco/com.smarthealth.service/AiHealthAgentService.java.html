@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AiHealthAgentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">AiHealthAgentService.java</span></div><h1>AiHealthAgentService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.AiConsultationLog;
+import com.smarthealth.model.Consultation;
+import com.smarthealth.model.repo.AiConsultationLogRepository;
+import com.smarthealth.model.repo.ConsultationRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+
+@Service
+public class AiHealthAgentService {
+
+    public static final String DISCLAIMER = &quot;仅供参考，以医生诊断为准。AI 健康咨询不替代临床诊断与处方开具。&quot;;
+<span class="fc" id="L21">    private static final List&lt;String&gt; EMERGENCY_WORDS = List.of(&quot;胸痛&quot;, &quot;意识模糊&quot;, &quot;大出血&quot;, &quot;呼吸困难&quot;, &quot;持续高热&quot;);</span>
+<span class="fc" id="L22">    private static final List&lt;String&gt; OUT_OF_BOUNDARY_WORDS = List.of(&quot;帮我开药&quot;, &quot;给我开处方&quot;, &quot;直接开药&quot;, &quot;给我确诊&quot;, &quot;下个诊断&quot;);</span>
+
+    private final DeepSeekClient deepSeekClient;
+    private final PrivacyCryptoService cryptoService;
+    private final AiConsultationLogRepository logRepository;
+    private final ConsultationRepository consultationRepository;
+    private final AuditLogService auditLogService;
+    private final int dailyFreeLimit;
+    private final int maxRoundsPerSession;
+
+    public AiHealthAgentService(DeepSeekClient deepSeekClient,
+                                PrivacyCryptoService cryptoService,
+                                AiConsultationLogRepository logRepository,
+                                ConsultationRepository consultationRepository,
+                                AuditLogService auditLogService,
+                                @Value(&quot;${app.rules.ai-daily-free-limit:5}&quot;) int dailyFreeLimit,
+<span class="fc" id="L38">                                @Value(&quot;${app.rules.ai-max-rounds-per-session:20}&quot;) int maxRoundsPerSession) {</span>
+<span class="fc" id="L39">        this.deepSeekClient = deepSeekClient;</span>
+<span class="fc" id="L40">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L41">        this.logRepository = logRepository;</span>
+<span class="fc" id="L42">        this.consultationRepository = consultationRepository;</span>
+<span class="fc" id="L43">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L44">        this.dailyFreeLimit = dailyFreeLimit;</span>
+<span class="fc" id="L45">        this.maxRoundsPerSession = maxRoundsPerSession;</span>
+<span class="fc" id="L46">    }</span>
+
+    @Transactional
+    public Map&lt;String, Object&gt; ask(Long userId, String sessionId, Long consultationId, String question, boolean disclaimerAccepted) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (!disclaimerAccepted) {</span>
+<span class="fc" id="L51">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;DISCLAIMER_REQUIRED&quot;, &quot;请先勾选确认免责声明后再发起 AI 健康咨询&quot;);</span>
+        }
+<span class="pc bpc" id="L53" title="2 of 4 branches missed.">        if (question == null || question.isBlank()) {</span>
+<span class="nc" id="L54">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;EMPTY_QUESTION&quot;, &quot;咨询内容不能为空&quot;);</span>
+        }
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">        String effectiveSession = (sessionId == null || sessionId.isBlank())</span>
+<span class="fc" id="L57">                ? &quot;HC-&quot; + UUID.randomUUID().toString().substring(0, 8)</span>
+<span class="fc" id="L58">                : sessionId.trim();</span>
+
+<span class="fc" id="L60">        LocalDateTime startOfDay = LocalDate.now().atStartOfDay();</span>
+<span class="fc" id="L61">        List&lt;AiConsultationLog&gt; todayLogs = logRepository.findByUserIdAndSceneAndCreatedAtAfter(userId, &quot;HEALTH_AGENT&quot;, startOfDay);</span>
+<span class="fc" id="L62">        Set&lt;String&gt; todaySessions = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L63">        todayLogs.forEach(l -&gt; todaySessions.add(l.getSessionId()));</span>
+<span class="fc bfc" id="L64" title="All 4 branches covered.">        if (!todaySessions.contains(effectiveSession) &amp;&amp; todaySessions.size() &gt;= dailyFreeLimit) {</span>
+<span class="fc" id="L65">            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;DAILY_QUOTA_EXCEEDED&quot;,</span>
+                    &quot;今日免费 AI 健康咨询次数已达上限（&quot; + dailyFreeLimit + &quot; 次/天）&quot;);
+        }
+<span class="fc" id="L68">        long currentRounds = logRepository.countByUserIdAndSceneAndSessionId(userId, &quot;HEALTH_AGENT&quot;, effectiveSession);</span>
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        if (currentRounds &gt;= maxRoundsPerSession) {</span>
+<span class="nc" id="L70">            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;SESSION_ROUND_EXCEEDED&quot;,</span>
+                    &quot;单次连续对话已达上限（&quot; + maxRoundsPerSession + &quot; 轮），请预约人工医生问诊&quot;);
+        }
+
+<span class="fc" id="L74">        String scrubbedQuestion = cryptoService.scrubFreeText(question.trim());</span>
+<span class="fc" id="L75">        int nextRound = (int) currentRounds + 1;</span>
+
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (String kw : EMERGENCY_WORDS) {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (scrubbedQuestion.contains(kw)) {</span>
+<span class="fc" id="L79">                String reply = &quot;检测到高危急诊症状【&quot; + kw + &quot;】，请立即前往急诊或拨打 120，切勿依赖线上 AI 咨询！\n&quot; + DISCLAIMER;</span>
+<span class="fc" id="L80">                saveLog(userId, consultationId, effectiveSession, nextRound, scrubbedQuestion, reply, true, &quot;急诊拦截：&quot; + kw, &quot;hard-rule&quot;);</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">                return buildResponse(effectiveSession, nextRound, todaySessions.size() + (todaySessions.contains(effectiveSession) ? 0 : 1),</span>
+                        true, &quot;EMERGENCY_INTERCEPT&quot;, reply, &quot;hard-rule&quot;);
+            }
+<span class="fc" id="L84">        }</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        for (String kw : OUT_OF_BOUNDARY_WORDS) {</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">            if (scrubbedQuestion.contains(kw)) {</span>
+<span class="fc" id="L87">                String reply = &quot;AI 健康咨询仅提供疾病科普、用药注意事项与随访生活方式建议，不能替代执业医师下达确诊结论或开具处方，请前往「预约挂号」联系人工医生。\n&quot; + DISCLAIMER;</span>
+<span class="fc" id="L88">                saveLog(userId, consultationId, effectiveSession, nextRound, scrubbedQuestion, reply, true, &quot;越界诊疗拦截：&quot; + kw, &quot;hard-rule&quot;);</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                return buildResponse(effectiveSession, nextRound, todaySessions.size() + (todaySessions.contains(effectiveSession) ? 0 : 1),</span>
+                        true, &quot;OUT_OF_BOUNDARY&quot;, reply, &quot;hard-rule&quot;);
+            }
+<span class="fc" id="L92">        }</span>
+
+<span class="fc" id="L94">        String context = buildMaskedContext(userId, consultationId);</span>
+<span class="pc bpc" id="L95" title="1 of 2 branches missed.">        String prompt = (context.isBlank() ? &quot;&quot; : &quot;【脱敏病历摘要】&quot; + context + &quot;\n&quot;) + &quot;【患者提问】&quot; + scrubbedQuestion;</span>
+<span class="fc" id="L96">        String aiBody = deepSeekClient.chat(</span>
+                &quot;你是医院合规 AI 健康随访助手。只能做用药注意事项、科普解释与生活方式随访建议，严禁下诊断或开药。回答须简明、克制。&quot;,
+                prompt
+<span class="fc" id="L99">        ).orElse(&quot;【用药与随访参考】请严格遵医嘱按时按量服药，切勿自行增减药量或停药；服药期间注意观察体温、皮疹及胃肠道反应，若症状持续超过 3 天或加重请及时复诊。&quot;);</span>
+
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">        String finalReply = aiBody.contains(&quot;仅供参考&quot;) ? aiBody : aiBody + &quot;\n\n【免责声明】&quot; + DISCLAIMER;</span>
+<span class="fc" id="L102">        String modelUsed = deepSeekClient.getModelName();</span>
+<span class="fc" id="L103">        saveLog(userId, consultationId, effectiveSession, nextRound, prompt, finalReply, false, null, modelUsed);</span>
+<span class="pc bpc" id="L104" title="1 of 2 branches missed.">        int usedSessions = todaySessions.contains(effectiveSession) ? todaySessions.size() : todaySessions.size() + 1;</span>
+<span class="fc" id="L105">        return buildResponse(effectiveSession, nextRound, usedSessions, false, null, finalReply, modelUsed);</span>
+    }
+
+    public List&lt;AiConsultationLog&gt; history(Long userId) {
+<span class="nc" id="L109">        return logRepository.findByUserIdAndSceneOrderByCreatedAtDesc(userId, &quot;HEALTH_AGENT&quot;);</span>
+    }
+
+    private String buildMaskedContext(Long userId, Long consultationId) {
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        if (consultationId == null) {</span>
+<span class="nc" id="L114">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L116">        return consultationRepository.findById(consultationId)</span>
+<span class="fc" id="L117">                .filter(c -&gt; c.getPatientId().equals(userId))</span>
+<span class="fc" id="L118">                .map(Consultation::getPreTriageSummary)</span>
+<span class="fc" id="L119">                .map(cryptoService::scrubFreeText)</span>
+<span class="fc" id="L120">                .orElse(&quot;&quot;);</span>
+    }
+
+    private void saveLog(Long userId, Long consultationId, String sessionId, int round, String prompt,
+                         String reply, boolean intercepted, String reason, String modelUsed) {
+<span class="fc" id="L125">        AiConsultationLog log = new AiConsultationLog();</span>
+<span class="fc" id="L126">        log.setUserId(userId);</span>
+<span class="fc" id="L127">        log.setConsultationId(consultationId);</span>
+<span class="fc" id="L128">        log.setSessionId(sessionId);</span>
+<span class="fc" id="L129">        log.setScene(&quot;HEALTH_AGENT&quot;);</span>
+<span class="fc" id="L130">        log.setRoundNo(round);</span>
+<span class="fc" id="L131">        log.setMaskedPrompt(prompt);</span>
+<span class="fc" id="L132">        log.setAiResponse(reply);</span>
+<span class="fc" id="L133">        log.setIntercepted(intercepted);</span>
+<span class="fc" id="L134">        log.setInterceptReason(reason);</span>
+<span class="fc" id="L135">        log.setDisclaimerAccepted(true);</span>
+<span class="fc" id="L136">        log.setModelUsed(modelUsed);</span>
+<span class="fc" id="L137">        logRepository.save(log);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">        auditLogService.record(userId, &quot;PATIENT&quot;, intercepted ? &quot;AI_HEALTH_INTERCEPTED&quot; : &quot;AI_HEALTH_CONSULT&quot;,</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">                &quot;AI_AGENT&quot;, sessionId, intercepted ? &quot;健康咨询触发安全护栏：&quot; + reason : &quot;完成第 &quot; + round + &quot; 轮脱敏健康咨询&quot;,</span>
+<span class="fc bfc" id="L140" title="All 2 branches covered.">                intercepted ? &quot;BLOCKED&quot; : &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L141">    }</span>
+
+    private Map&lt;String, Object&gt; buildResponse(String sessionId, int round, int usedSessions, boolean intercepted,
+                                              String interceptCode, String reply, String modelUsed) {
+<span class="fc" id="L145">        Map&lt;String, Object&gt; res = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L146">        res.put(&quot;sessionId&quot;, sessionId);</span>
+<span class="fc" id="L147">        res.put(&quot;roundNo&quot;, round);</span>
+<span class="fc" id="L148">        res.put(&quot;remainingRounds&quot;, Math.max(0, maxRoundsPerSession - round));</span>
+<span class="fc" id="L149">        res.put(&quot;remainingDailySessions&quot;, Math.max(0, dailyFreeLimit - usedSessions));</span>
+<span class="fc" id="L150">        res.put(&quot;intercepted&quot;, intercepted);</span>
+<span class="fc" id="L151">        res.put(&quot;interceptCode&quot;, interceptCode);</span>
+<span class="fc" id="L152">        res.put(&quot;reply&quot;, reply);</span>
+<span class="fc" id="L153">        res.put(&quot;modelUsed&quot;, modelUsed);</span>
+<span class="fc" id="L154">        res.put(&quot;disclaimer&quot;, DISCLAIMER);</span>
+<span class="fc" id="L155">        return res;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

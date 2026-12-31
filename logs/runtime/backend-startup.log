@@ -1,0 +1,35 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+ :: Spring Boot ::                (v3.2.5)
+
+2026-12-30T19:29:00.041+08:00  INFO 22953 --- [smart-health-platform] [           main] com.smarthealth.SmartHealthApplication   : Starting SmartHealthApplication v1.0.0 using Java 17.0.21.1 with PID 22953 (/Users/a22343/antigravity/vibecoding实训/SmartHealthPlatform/backend/target/smart-health-backend-1.0.0.jar started by a22343 in /Users/a22343/antigravity/vibecoding实训)
+2026-12-30T19:29:00.043+08:00  INFO 22953 --- [smart-health-platform] [           main] com.smarthealth.SmartHealthApplication   : No active profile set, falling back to 1 default profile: "default"
+2026-12-30T19:29:00.400+08:00  INFO 22953 --- [smart-health-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-30T19:29:00.433+08:00  INFO 22953 --- [smart-health-platform] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 30 ms. Found 14 JPA repository interfaces.
+2026-12-30T19:29:00.655+08:00  INFO 22953 --- [smart-health-platform] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-30T19:29:00.662+08:00  INFO 22953 --- [smart-health-platform] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-30T19:29:00.662+08:00  INFO 22953 --- [smart-health-platform] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.20]
+2026-12-30T19:29:00.680+08:00  INFO 22953 --- [smart-health-platform] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-30T19:29:00.681+08:00  INFO 22953 --- [smart-health-platform] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 602 ms
+2026-12-30T19:29:00.747+08:00  INFO 22953 --- [smart-health-platform] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-30T19:29:00.768+08:00  INFO 22953 --- [smart-health-platform] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.4.4.Final
+2026-12-30T19:29:00.782+08:00  INFO 22953 --- [smart-health-platform] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-30T19:29:00.857+08:00  INFO 22953 --- [smart-health-platform] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-30T19:29:00.867+08:00  INFO 22953 --- [smart-health-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-30T19:29:00.936+08:00  INFO 22953 --- [smart-health-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@14a1769d
+2026-12-30T19:29:00.937+08:00  INFO 22953 --- [smart-health-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-30T19:29:01.331+08:00  INFO 22953 --- [smart-health-platform] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-30T19:29:01.463+08:00  INFO 22953 --- [smart-health-platform] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-30T19:29:01.926+08:00  INFO 22953 --- [smart-health-platform] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path ''
+2026-12-30T19:29:01.933+08:00  INFO 22953 --- [smart-health-platform] [           main] com.smarthealth.SmartHealthApplication   : Started SmartHealthApplication in 2.085 seconds (process running for 2.293)
+2026-12-30T19:29:02.725+08:00  INFO 22953 --- [smart-health-platform] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-30T19:29:02.726+08:00  INFO 22953 --- [smart-health-platform] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-30T19:29:02.726+08:00  INFO 22953 --- [smart-health-platform] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-12-30T19:29:26.195+08:00  INFO 22953 --- [smart-health-platform] [ionShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-30T19:29:26.197+08:00  INFO 22953 --- [smart-health-platform] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-30T19:29:26.201+08:00  INFO 22953 --- [smart-health-platform] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Consultation.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.model</a> &gt; <span class="el_source">Consultation.java</span></div><h1>Consultation.java</h1><pre class="source lang-java linenums">package com.smarthealth.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;consultations&quot;)
+<span class="fc" id="L8">public class Consultation {</span>
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;appointment_id&quot;, nullable = false, unique = true)
+    private Long appointmentId;
+
+    @Column(name = &quot;patient_id&quot;, nullable = false)
+    private Long patientId;
+
+    @Column(name = &quot;doctor_id&quot;, nullable = false)
+    private Long doctorId;
+
+    @Column(name = &quot;chief_complaint&quot;, nullable = false, length = 1000)
+    private String chiefComplaint;
+
+    @Column(name = &quot;medical_history&quot;, length = 1000)
+    private String medicalHistory;
+
+    @Column(name = &quot;allergy_history&quot;, length = 500)
+    private String allergyHistory;
+
+    @Column(name = &quot;attachment_urls&quot;, length = 1000)
+    private String attachmentUrls;
+
+    @Column(name = &quot;pre_triage_summary&quot;, length = 1500)
+    private String preTriageSummary;
+
+    @Column(name = &quot;clinical_conclusion&quot;, length = 1500)
+    private String clinicalConclusion;
+
+    @Column(nullable = false, length = 32)
+    private String status;
+
+    @Column(name = &quot;reject_reason&quot;, length = 500)
+    private String rejectReason;
+
+<span class="fc" id="L46">    @Column(name = &quot;created_at&quot;, nullable = false)</span>
+<span class="fc" id="L47">    private LocalDateTime createdAt = LocalDateTime.now();</span>
+
+<span class="fc" id="L49">    @Column(name = &quot;updated_at&quot;, nullable = false)</span>
+<span class="fc" id="L50">    private LocalDateTime updatedAt = LocalDateTime.now();</span>
+
+<span class="fc" id="L52">    public Long getId() { return id; }</span>
+<span class="nc" id="L53">    public void setId(Long id) { this.id = id; }</span>
+<span class="fc" id="L54">    public Long getAppointmentId() { return appointmentId; }</span>
+<span class="fc" id="L55">    public void setAppointmentId(Long appointmentId) { this.appointmentId = appointmentId; }</span>
+<span class="fc" id="L56">    public Long getPatientId() { return patientId; }</span>
+<span class="fc" id="L57">    public void setPatientId(Long patientId) { this.patientId = patientId; }</span>
+<span class="fc" id="L58">    public Long getDoctorId() { return doctorId; }</span>
+<span class="fc" id="L59">    public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }</span>
+<span class="fc" id="L60">    public String getChiefComplaint() { return chiefComplaint; }</span>
+<span class="fc" id="L61">    public void setChiefComplaint(String chiefComplaint) { this.chiefComplaint = chiefComplaint; }</span>
+<span class="fc" id="L62">    public String getMedicalHistory() { return medicalHistory; }</span>
+<span class="fc" id="L63">    public void setMedicalHistory(String medicalHistory) { this.medicalHistory = medicalHistory; }</span>
+<span class="fc" id="L64">    public String getAllergyHistory() { return allergyHistory; }</span>
+<span class="fc" id="L65">    public void setAllergyHistory(String allergyHistory) { this.allergyHistory = allergyHistory; }</span>
+<span class="fc" id="L66">    public String getAttachmentUrls() { return attachmentUrls; }</span>
+<span class="fc" id="L67">    public void setAttachmentUrls(String attachmentUrls) { this.attachmentUrls = attachmentUrls; }</span>
+<span class="fc" id="L68">    public String getPreTriageSummary() { return preTriageSummary; }</span>
+<span class="fc" id="L69">    public void setPreTriageSummary(String preTriageSummary) { this.preTriageSummary = preTriageSummary; }</span>
+<span class="fc" id="L70">    public String getClinicalConclusion() { return clinicalConclusion; }</span>
+<span class="fc" id="L71">    public void setClinicalConclusion(String clinicalConclusion) { this.clinicalConclusion = clinicalConclusion; }</span>
+<span class="fc" id="L72">    public String getStatus() { return status; }</span>
+<span class="fc" id="L73">    public void setStatus(String status) { this.status = status; }</span>
+<span class="fc" id="L74">    public String getRejectReason() { return rejectReason; }</span>
+<span class="fc" id="L75">    public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }</span>
+<span class="fc" id="L76">    public LocalDateTime getCreatedAt() { return createdAt; }</span>
+<span class="nc" id="L77">    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }</span>
+<span class="fc" id="L78">    public LocalDateTime getUpdatedAt() { return updatedAt; }</span>
+<span class="fc" id="L79">    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

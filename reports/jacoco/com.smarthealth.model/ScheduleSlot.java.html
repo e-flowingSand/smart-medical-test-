@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ScheduleSlot.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.model</a> &gt; <span class="el_source">ScheduleSlot.java</span></div><h1>ScheduleSlot.java</h1><pre class="source lang-java linenums">package com.smarthealth.model;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;schedule_slots&quot;)
+<span class="fc" id="L10">public class ScheduleSlot {</span>
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;doctor_id&quot;, nullable = false)
+    private Long doctorId;
+
+    @Column(name = &quot;doctor_name&quot;, nullable = false, length = 64)
+    private String doctorName;
+
+    @Column(nullable = false, length = 64)
+    private String department;
+
+    @Column(name = &quot;slot_date&quot;, nullable = false)
+    private LocalDate slotDate;
+
+    @Column(name = &quot;time_period&quot;, nullable = false, length = 32)
+    private String timePeriod;
+
+    @Column(name = &quot;start_time&quot;, nullable = false)
+    private LocalDateTime startTime;
+
+    @Column(name = &quot;total_quota&quot;, nullable = false)
+    private int totalQuota;
+
+    @Column(name = &quot;remaining_quota&quot;, nullable = false)
+    private int remainingQuota;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal fee;
+
+<span class="fc" id="L42">    @Version</span>
+<span class="fc" id="L43">    private Long version = 0L;</span>
+
+<span class="fc" id="L45">    public Long getId() { return id; }</span>
+<span class="nc" id="L46">    public void setId(Long id) { this.id = id; }</span>
+<span class="fc" id="L47">    public Long getDoctorId() { return doctorId; }</span>
+<span class="fc" id="L48">    public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }</span>
+<span class="fc" id="L49">    public String getDoctorName() { return doctorName; }</span>
+<span class="fc" id="L50">    public void setDoctorName(String doctorName) { this.doctorName = doctorName; }</span>
+<span class="fc" id="L51">    public String getDepartment() { return department; }</span>
+<span class="fc" id="L52">    public void setDepartment(String department) { this.department = department; }</span>
+<span class="fc" id="L53">    public LocalDate getSlotDate() { return slotDate; }</span>
+<span class="fc" id="L54">    public void setSlotDate(LocalDate slotDate) { this.slotDate = slotDate; }</span>
+<span class="fc" id="L55">    public String getTimePeriod() { return timePeriod; }</span>
+<span class="fc" id="L56">    public void setTimePeriod(String timePeriod) { this.timePeriod = timePeriod; }</span>
+<span class="fc" id="L57">    public LocalDateTime getStartTime() { return startTime; }</span>
+<span class="fc" id="L58">    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }</span>
+<span class="fc" id="L59">    public int getTotalQuota() { return totalQuota; }</span>
+<span class="fc" id="L60">    public void setTotalQuota(int totalQuota) { this.totalQuota = totalQuota; }</span>
+<span class="fc" id="L61">    public int getRemainingQuota() { return remainingQuota; }</span>
+<span class="fc" id="L62">    public void setRemainingQuota(int remainingQuota) { this.remainingQuota = remainingQuota; }</span>
+<span class="fc" id="L63">    public BigDecimal getFee() { return fee; }</span>
+<span class="fc" id="L64">    public void setFee(BigDecimal fee) { this.fee = fee; }</span>
+<span class="fc" id="L65">    public Long getVersion() { return version; }</span>
+<span class="nc" id="L66">    public void setVersion(Long version) { this.version = version; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

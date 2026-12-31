@@ -1,0 +1,403 @@
+
+<!doctype html>
+<html lang="en">
+
+<head>
+    <title>Code coverage report for src/views/PharmacyPortalView.vue</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../../prettify.css" />
+    <link rel="stylesheet" href="../../base.css" />
+    <link rel="shortcut icon" type="image/x-icon" href="../../favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style type='text/css'>
+        .coverage-summary .sorter {
+            background-image: url(../../sort-arrow-sprite.png);
+        }
+    </style>
+</head>
+    
+<body>
+<div class='wrapper'>
+    <div class='pad1'>
+        <h1><a href="../../index.html">All files</a> / <a href="index.html">src/views</a> PharmacyPortalView.vue</h1>
+        <div class='clearfix'>
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Statements</span>
+                <span class='fraction'>94/94</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Branches</span>
+                <span class='fraction'>0/0</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Functions</span>
+                <span class='fraction'>0/0</span>
+            </div>
+        
+            
+            <div class='fl pad1y space-right2'>
+                <span class="strong">100% </span>
+                <span class="quiet">Lines</span>
+                <span class='fraction'>94/94</span>
+            </div>
+        
+            
+        </div>
+        <p class="quiet">
+            Press <em>n</em> or <em>j</em> to go to the next uncovered block, <em>b</em>, <em>p</em> or <em>k</em> for the previous block.
+        </p>
+        <template id="filterTemplate">
+            <div class="quiet">
+                Filter:
+                <input type="search" id="fileSearch">
+            </div>
+        </template>
+    </div>
+    <div class='status-line high'></div>
+    <pre><table class="coverage">
+<tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
+<a name='L2'></a><a href='#L2'>2</a>
+<a name='L3'></a><a href='#L3'>3</a>
+<a name='L4'></a><a href='#L4'>4</a>
+<a name='L5'></a><a href='#L5'>5</a>
+<a name='L6'></a><a href='#L6'>6</a>
+<a name='L7'></a><a href='#L7'>7</a>
+<a name='L8'></a><a href='#L8'>8</a>
+<a name='L9'></a><a href='#L9'>9</a>
+<a name='L10'></a><a href='#L10'>10</a>
+<a name='L11'></a><a href='#L11'>11</a>
+<a name='L12'></a><a href='#L12'>12</a>
+<a name='L13'></a><a href='#L13'>13</a>
+<a name='L14'></a><a href='#L14'>14</a>
+<a name='L15'></a><a href='#L15'>15</a>
+<a name='L16'></a><a href='#L16'>16</a>
+<a name='L17'></a><a href='#L17'>17</a>
+<a name='L18'></a><a href='#L18'>18</a>
+<a name='L19'></a><a href='#L19'>19</a>
+<a name='L20'></a><a href='#L20'>20</a>
+<a name='L21'></a><a href='#L21'>21</a>
+<a name='L22'></a><a href='#L22'>22</a>
+<a name='L23'></a><a href='#L23'>23</a>
+<a name='L24'></a><a href='#L24'>24</a>
+<a name='L25'></a><a href='#L25'>25</a>
+<a name='L26'></a><a href='#L26'>26</a>
+<a name='L27'></a><a href='#L27'>27</a>
+<a name='L28'></a><a href='#L28'>28</a>
+<a name='L29'></a><a href='#L29'>29</a>
+<a name='L30'></a><a href='#L30'>30</a>
+<a name='L31'></a><a href='#L31'>31</a>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a>
+<a name='L59'></a><a href='#L59'>59</a>
+<a name='L60'></a><a href='#L60'>60</a>
+<a name='L61'></a><a href='#L61'>61</a>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a>
+<a name='L85'></a><a href='#L85'>85</a>
+<a name='L86'></a><a href='#L86'>86</a>
+<a name='L87'></a><a href='#L87'>87</a>
+<a name='L88'></a><a href='#L88'>88</a>
+<a name='L89'></a><a href='#L89'>89</a>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a>
+<a name='L100'></a><a href='#L100'>100</a>
+<a name='L101'></a><a href='#L101'>101</a>
+<a name='L102'></a><a href='#L102'>102</a>
+<a name='L103'></a><a href='#L103'>103</a>
+<a name='L104'></a><a href='#L104'>104</a>
+<a name='L105'></a><a href='#L105'>105</a>
+<a name='L106'></a><a href='#L106'>106</a>
+<a name='L107'></a><a href='#L107'>107</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">&lt;template&gt;
+  &lt;div class="space-y-5"&gt;
+    &lt;h2 class="text-xl font-semibold"&gt;执业药师审方与药店扫码验真工作台&lt;/h2&gt;
+    &lt;div v-if="notice" class="p-3 rounded bg-emerald-50 text-med-success text-sm"&gt;{{ notice }}&lt;/div&gt;
+    &lt;div v-if="err" class="p-3 rounded bg-red-50 border-l-4 border-med-danger text-med-danger text-sm font-medium"&gt;{{ err }}&lt;/div&gt;
+&nbsp;
+    &lt;!-- 执业药师审方模块 --&gt;
+    &lt;section v-if="auth.role === 'PHARMACIST'" class="bg-white border border-med-border rounded-lg p-5 space-y-3"&gt;
+      &lt;div class="flex justify-between items-center"&gt;
+        &lt;h3 class="font-semibold"&gt;待审核电子处方队列（执业药师双授权门禁）&lt;/h3&gt;
+        &lt;button @click="loadPending" class="px-3 py-1 rounded border border-med-border text-xs"&gt;刷新&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div v-if="!pending.length" class="text-xs text-med-secondary"&gt;暂无待审方处方。&lt;/div&gt;
+      &lt;div v-for="rx in pending" :key="rx.id" class="border border-med-border rounded p-4 space-y-2 text-sm"&gt;
+        &lt;p class="font-semibold font-mono"&gt;{{ rx.rxNo }} · 诊断：{{ rx.diagnosis }}&lt;/p&gt;
+        &lt;p class="text-xs text-med-secondary"&gt;患者：{{ rx.patientNameMasked }} ｜ 开方医师：{{ rx.doctorName }}&lt;/p&gt;
+        &lt;ul class="list-disc pl-5 text-xs"&gt;
+          &lt;li v-for="it in rx.items" :key="it.drugCode"&gt;{{ it.drugName }}（{{ it.specification }}）{{ it.dosage }} {{ it.frequency }}&lt;/li&gt;
+        &lt;/ul&gt;
+        &lt;div class="flex gap-2 pt-1"&gt;
+          &lt;button @click="reviewRx(rx.id, true)" class="px-3 py-1.5 rounded bg-med-success text-white text-xs"&gt;审核通过并生成电子处方码&lt;/button&gt;
+          &lt;button @click="reviewRx(rx.id, false)" class="px-3 py-1.5 rounded bg-med-danger text-white text-xs"&gt;驳回修改&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;
+&nbsp;
+    &lt;!-- 药店扫码验真与核销 --&gt;
+    &lt;section class="bg-white border border-med-border rounded-lg p-5 space-y-4"&gt;
+      &lt;h3 class="font-semibold"&gt;药店扫码验真与药品追溯码核销&lt;/h3&gt;
+      &lt;div class="grid md:grid-cols-3 gap-3 text-sm"&gt;
+        &lt;input v-model="verifyForm.rxCode" placeholder="电子处方码（RXC-...）" class="border border-med-border rounded px-3 py-2 font-mono text-xs" /&gt;
+        &lt;input v-model="verifyForm.rxSignature" placeholder="处方数字签名" class="border border-med-border rounded px-3 py-2 font-mono text-xs" /&gt;
+        &lt;input v-model="verifyForm.traceCodesRaw" placeholder="药品追溯码（逗号分隔）" class="border border-med-border rounded px-3 py-2 font-mono text-xs" /&gt;
+      &lt;/div&gt;
+      &lt;button @click="submitVerify" class="px-4 py-2 rounded bg-med-primary text-white text-sm"&gt;执行五重验真并原子核销取药&lt;/button&gt;
+&nbsp;
+      &lt;div class="pt-4 border-t border-med-border"&gt;
+        &lt;h4 class="text-sm font-semibold mb-2"&gt;近期验真与报警留痕记录&lt;/h4&gt;
+        &lt;div v-for="v in verifications" :key="v.id" class="text-xs py-1.5 border-b border-slate-100 flex justify-between"&gt;
+          &lt;span class="font-mono"&gt;{{ v.rxCode }}&lt;/span&gt;
+          &lt;span :class="v.verifiedPassed ? 'text-med-success' : 'text-med-danger font-semibold'"&gt;
+            {{ v.verifiedPassed ? '验真通过·已核销' : '红字报警·' + v.failureReason }}
+          &lt;/span&gt;
+          &lt;span class="text-med-secondary"&gt;{{ v.verifiedAt }}&lt;/span&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;
+  &lt;/div&gt;
+&lt;/template&gt;
+&nbsp;
+&lt;script setup lang="ts"&gt;
+import { onMounted, ref } from 'vue'
+import { apiRequest } from '../api/http'
+import { useAuthStore } from '../stores/auth'
+&nbsp;
+const auth = useAuthStore()
+const pending = ref&lt;any[]&gt;([])
+const verifications = ref&lt;any[]&gt;([])
+const notice = ref('')
+const err = ref('')
+const verifyForm = ref({ rxCode: '', rxSignature: '', traceCodesRaw: '' })
+&nbsp;
+async function loadPending() {
+  if (auth.role === 'PHARMACIST') {
+    pending.value = await apiRequest('/api/pharmacy/prescriptions/pending')
+  }
+  verifications.value = await apiRequest('/api/pharmacy/verifications')
+}
+&nbsp;
+async function reviewRx(id: number, approved: boolean) {
+  notice.value = ''; err.value = ''
+  try {
+    const res = await apiRequest(`/api/pharmacy/prescriptions/${id}/review`, {
+      method: 'POST',
+      body: { approved, comment: approved ? '执业药师审方通过' : '请复核用法用量与疗程后重提' }
+    })
+    if (approved) {
+      verifyForm.value.rxCode = res.rxCode
+      verifyForm.value.rxSignature = res.rxSignature
+      verifyForm.value.traceCodesRaw = (res.items || []).map((i: any) =&gt; i.expectedTraceCode).join(',')
+      notice.value = `审方通过！已签发一号一码：${res.rxCode}（72 小时有效）`
+    } else {
+      notice.value = `已驳回处方 ${res.rxNo} 并退回医生修改`
+    }
+    await loadPending()
+  } catch (e: any) { err.value = e.message }
+}
+&nbsp;
+async function submitVerify() {
+  notice.value = ''; err.value = ''
+  try {
+    const traceCodes = verifyForm.value.traceCodesRaw.split(',').map((s) =&gt; s.trim()).filter(Boolean)
+    const res = await apiRequest('/api/pharmacy/verify', {
+      method: 'POST',
+      body: { rxCode: verifyForm.value.rxCode, rxSignature: verifyForm.value.rxSignature, traceCodes }
+    })
+    notice.value = `验真核销成功！处方 ${res.rxNo} 已标记为 DISPENSED，防止二次取药。`
+    await loadPending()
+  } catch (e: any) {
+    err.value = e.message
+    await loadPending()
+  }
+}
+&nbsp;
+onMounted(loadPending)
+&lt;/script&gt;
+&nbsp;</pre></td></tr></table></pre>
+
+                <div class='push'></div><!-- for sticky footer -->
+            </div><!-- /wrapper -->
+            <div class='footer quiet pad2 space-top1 center small'>
+                Code coverage generated by
+                <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
+                at 2026-12-30T11:27:25.093Z
+            </div>
+        <script src="../../prettify.js"></script>
+        <script>
+            window.onload = function () {
+                prettyPrint();
+            };
+        </script>
+        <script src="../../sorter.js"></script>
+        <script src="../../block-navigation.js"></script>
+    </body>
+</html>
+    

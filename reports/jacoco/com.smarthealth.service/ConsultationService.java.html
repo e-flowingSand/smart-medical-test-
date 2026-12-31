@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConsultationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">ConsultationService.java</span></div><h1>ConsultationService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.Appointment;
+import com.smarthealth.model.Consultation;
+import com.smarthealth.model.ConsultationMessage;
+import com.smarthealth.model.User;
+import com.smarthealth.model.repo.AppointmentRepository;
+import com.smarthealth.model.repo.ConsultationMessageRepository;
+import com.smarthealth.model.repo.ConsultationRepository;
+import com.smarthealth.model.repo.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Service
+public class ConsultationService {
+
+    private final ConsultationRepository consultationRepository;
+    private final ConsultationMessageRepository messageRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final UserRepository userRepository;
+    private final PrivacyCryptoService cryptoService;
+    private final AuditLogService auditLogService;
+
+    public ConsultationService(ConsultationRepository consultationRepository,
+                               ConsultationMessageRepository messageRepository,
+                               AppointmentRepository appointmentRepository,
+                               UserRepository userRepository,
+                               PrivacyCryptoService cryptoService,
+<span class="fc" id="L34">                               AuditLogService auditLogService) {</span>
+<span class="fc" id="L35">        this.consultationRepository = consultationRepository;</span>
+<span class="fc" id="L36">        this.messageRepository = messageRepository;</span>
+<span class="fc" id="L37">        this.appointmentRepository = appointmentRepository;</span>
+<span class="fc" id="L38">        this.userRepository = userRepository;</span>
+<span class="fc" id="L39">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L40">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L41">    }</span>
+
+    @Transactional
+    public Consultation createConsultation(Long patientId, Long appointmentId, String chiefComplaint,
+                                           String medicalHistory, String allergyHistory, String attachmentUrls) {
+<span class="fc" id="L46">        User patient = userRepository.findById(patientId)</span>
+<span class="pc" id="L47">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;USER_NOT_FOUND&quot;, &quot;患者不存在&quot;));</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        if (!patient.isVerified()) {</span>
+<span class="nc" id="L49">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;UNVERIFIED_PATIENT&quot;, &quot;未通过实名白名单校验禁止发起问诊&quot;);</span>
+        }
+<span class="fc" id="L51">        Appointment appt = appointmentRepository.findById(appointmentId)</span>
+<span class="pc" id="L52">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;APPOINTMENT_NOT_FOUND&quot;, &quot;挂号单不存在&quot;));</span>
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        if (!appt.getPatientId().equals(patientId)) {</span>
+<span class="nc" id="L54">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;无权使用他人挂号单发起问诊&quot;);</span>
+        }
+<span class="fc bfc" id="L56" title="All 2 branches covered.">        if (!&quot;PAID&quot;.equals(appt.getStatus())) {</span>
+<span class="fc" id="L57">            throw new BusinessException(HttpStatus.CONFLICT, &quot;UNPAID_APPOINTMENT&quot;, &quot;仅已支付挂号单可发起图文问诊&quot;);</span>
+        }
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        if (consultationRepository.findByAppointmentId(appointmentId).isPresent()) {</span>
+<span class="nc" id="L60">            throw new BusinessException(HttpStatus.CONFLICT, &quot;DUPLICATE_CONSULTATION&quot;, &quot;该挂号单已发起问诊&quot;);</span>
+        }
+<span class="pc bpc" id="L62" title="2 of 4 branches missed.">        if (chiefComplaint == null || chiefComplaint.isBlank()) {</span>
+<span class="nc" id="L63">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;EMPTY_COMPLAINT&quot;, &quot;主诉不能为空&quot;);</span>
+        }
+
+<span class="fc" id="L66">        String safeComplaint = cryptoService.scrubFreeText(chiefComplaint.trim());</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        String safeHistory = cryptoService.scrubFreeText(medicalHistory == null ? &quot;无特殊既往史&quot; : medicalHistory.trim());</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        String safeAllergy = cryptoService.scrubFreeText(allergyHistory == null ? &quot;否认药物过敏史&quot; : allergyHistory.trim());</span>
+
+<span class="fc" id="L70">        Consultation c = new Consultation();</span>
+<span class="fc" id="L71">        c.setAppointmentId(appointmentId);</span>
+<span class="fc" id="L72">        c.setPatientId(patientId);</span>
+<span class="fc" id="L73">        c.setDoctorId(appt.getDoctorId());</span>
+<span class="fc" id="L74">        c.setChiefComplaint(safeComplaint);</span>
+<span class="fc" id="L75">        c.setMedicalHistory(safeHistory);</span>
+<span class="fc" id="L76">        c.setAllergyHistory(safeAllergy);</span>
+<span class="fc" id="L77">        c.setAttachmentUrls(attachmentUrls);</span>
+<span class="fc" id="L78">        c.setPreTriageSummary(&quot;【预问诊摘要】主诉：&quot; + safeComplaint + &quot;；既往史：&quot; + safeHistory + &quot;；过敏史：&quot; + safeAllergy);</span>
+<span class="fc" id="L79">        c.setStatus(&quot;WAITING_DOCTOR&quot;);</span>
+<span class="fc" id="L80">        Consultation saved = consultationRepository.save(c);</span>
+
+<span class="fc" id="L82">        appendMessageInternal(saved.getId(), patientId, &quot;PATIENT&quot;, &quot;患者发起问诊：&quot; + safeComplaint);</span>
+<span class="fc" id="L83">        auditLogService.record(patientId, &quot;PATIENT&quot;, &quot;CREATE_CONSULTATION&quot;, &quot;CONSULTATION&quot;,</span>
+<span class="fc" id="L84">                String.valueOf(saved.getId()), &quot;发起图文问诊并生成预问诊摘要&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L85">        return saved;</span>
+    }
+
+    @Transactional
+    public Consultation doctorAccept(Long doctorId, Long consultationId) {
+<span class="fc" id="L90">        Consultation c = getDoctorOwned(doctorId, consultationId);</span>
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (!&quot;WAITING_DOCTOR&quot;.equals(c.getStatus())) {</span>
+<span class="nc" id="L92">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;当前状态不可接诊：&quot; + c.getStatus());</span>
+        }
+<span class="fc" id="L94">        c.setStatus(&quot;IN_PROGRESS&quot;);</span>
+<span class="fc" id="L95">        c.setUpdatedAt(LocalDateTime.now());</span>
+<span class="fc" id="L96">        Consultation saved = consultationRepository.save(c);</span>
+<span class="fc" id="L97">        auditLogService.record(doctorId, &quot;DOCTOR&quot;, &quot;DOCTOR_ACCEPT&quot;, &quot;CONSULTATION&quot;,</span>
+<span class="fc" id="L98">                String.valueOf(consultationId), &quot;医生接诊成功&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L99">        return saved;</span>
+    }
+
+    @Transactional
+    public ConsultationMessage sendMessage(Long userId, String role, Long consultationId, String content) {
+<span class="fc" id="L104">        Consultation c = consultationRepository.findById(consultationId)</span>
+<span class="pc" id="L105">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;CONSULTATION_NOT_FOUND&quot;, &quot;问诊单不存在&quot;));</span>
+<span class="pc bpc" id="L106" title="2 of 4 branches missed.">        if (!c.getPatientId().equals(userId) &amp;&amp; !c.getDoctorId().equals(userId)) {</span>
+<span class="nc" id="L107">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;无权参与他人问诊沟通&quot;);</span>
+        }
+<span class="pc bpc" id="L109" title="2 of 4 branches missed.">        if (content == null || content.isBlank()) {</span>
+<span class="nc" id="L110">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;EMPTY_MESSAGE&quot;, &quot;消息内容不能为空&quot;);</span>
+        }
+<span class="fc" id="L112">        return appendMessageInternal(consultationId, userId, role, cryptoService.scrubFreeText(content.trim()));</span>
+    }
+
+    @Transactional
+    public Consultation doctorComplete(Long doctorId, Long consultationId, String conclusion) {
+<span class="fc" id="L117">        Consultation c = getDoctorOwned(doctorId, consultationId);</span>
+<span class="pc bpc" id="L118" title="1 of 2 branches missed.">        if (!&quot;IN_PROGRESS&quot;.equals(c.getStatus())) {</span>
+<span class="nc" id="L119">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;仅接诊中问诊单可结诊&quot;);</span>
+        }
+<span class="pc bpc" id="L121" title="2 of 4 branches missed.">        c.setClinicalConclusion(conclusion == null || conclusion.isBlank() ? &quot;已完成线上问诊，详见问诊记录&quot; : conclusion.trim());</span>
+<span class="fc" id="L122">        c.setStatus(&quot;COMPLETED&quot;);</span>
+<span class="fc" id="L123">        c.setUpdatedAt(LocalDateTime.now());</span>
+<span class="fc" id="L124">        Consultation saved = consultationRepository.save(c);</span>
+<span class="fc" id="L125">        auditLogService.record(doctorId, &quot;DOCTOR&quot;, &quot;DOCTOR_COMPLETE&quot;, &quot;CONSULTATION&quot;,</span>
+<span class="fc" id="L126">                String.valueOf(consultationId), &quot;医生结诊并生成正式问诊记录&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L127">        return saved;</span>
+    }
+
+    @Transactional
+    public Consultation doctorRejectOrTransfer(Long doctorId, Long consultationId, String targetStatus, String reason) {
+<span class="fc" id="L132">        Consultation c = getDoctorOwned(doctorId, consultationId);</span>
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">        if (!&quot;REJECTED&quot;.equals(targetStatus) &amp;&amp; !&quot;TRANSFERRED_OFFLINE&quot;.equals(targetStatus)) {</span>
+<span class="nc" id="L134">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_TARGET_STATUS&quot;, &quot;仅支持 REJECTED 或 TRANSFERRED_OFFLINE&quot;);</span>
+        }
+<span class="pc bpc" id="L136" title="1 of 4 branches missed.">        if (reason == null || reason.isBlank()) {</span>
+<span class="fc" id="L137">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;MISSING_REASON&quot;, &quot;拒诊或线下转诊必须填写原因并留痕&quot;);</span>
+        }
+<span class="pc bpc" id="L139" title="3 of 4 branches missed.">        if (!&quot;WAITING_DOCTOR&quot;.equals(c.getStatus()) &amp;&amp; !&quot;IN_PROGRESS&quot;.equals(c.getStatus())) {</span>
+<span class="nc" id="L140">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;当前状态不可拒诊/转诊&quot;);</span>
+        }
+<span class="fc" id="L142">        c.setStatus(targetStatus);</span>
+<span class="fc" id="L143">        c.setRejectReason(reason.trim());</span>
+<span class="fc" id="L144">        c.setUpdatedAt(LocalDateTime.now());</span>
+<span class="fc" id="L145">        Consultation saved = consultationRepository.save(c);</span>
+<span class="fc" id="L146">        auditLogService.record(doctorId, &quot;DOCTOR&quot;, &quot;DOCTOR_&quot; + targetStatus, &quot;CONSULTATION&quot;,</span>
+<span class="fc" id="L147">                String.valueOf(consultationId), &quot;医生处置原因：&quot; + reason.trim(), &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L148">        return saved;</span>
+    }
+
+    public List&lt;Consultation&gt; listByPatient(Long patientId) {
+<span class="nc" id="L152">        return consultationRepository.findByPatientIdOrderByCreatedAtDesc(patientId);</span>
+    }
+
+    public List&lt;Consultation&gt; listByDoctor(Long doctorId) {
+<span class="nc" id="L156">        return consultationRepository.findByDoctorIdOrderByCreatedAtDesc(doctorId);</span>
+    }
+
+    public List&lt;ConsultationMessage&gt; listMessages(Long consultationId) {
+<span class="fc" id="L160">        return messageRepository.findByConsultationIdOrderByCreatedAtAsc(consultationId);</span>
+    }
+
+    private Consultation getDoctorOwned(Long doctorId, Long consultationId) {
+<span class="fc" id="L164">        Consultation c = consultationRepository.findById(consultationId)</span>
+<span class="pc" id="L165">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;CONSULTATION_NOT_FOUND&quot;, &quot;问诊单不存在&quot;));</span>
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        if (!c.getDoctorId().equals(doctorId)) {</span>
+<span class="nc" id="L167">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;仅接诊医生本人可操作该问诊单&quot;);</span>
+        }
+<span class="fc" id="L169">        return c;</span>
+    }
+
+    private ConsultationMessage appendMessageInternal(Long consultationId, Long senderId, String role, String content) {
+<span class="fc" id="L173">        ConsultationMessage msg = new ConsultationMessage();</span>
+<span class="fc" id="L174">        msg.setConsultationId(consultationId);</span>
+<span class="fc" id="L175">        msg.setSenderId(senderId);</span>
+<span class="fc" id="L176">        msg.setSenderRole(role);</span>
+<span class="fc" id="L177">        msg.setContent(content);</span>
+<span class="fc" id="L178">        return messageRepository.save(msg);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

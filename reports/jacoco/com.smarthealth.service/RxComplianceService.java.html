@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RxComplianceService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">RxComplianceService.java</span></div><h1>RxComplianceService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.Drug;
+import com.smarthealth.model.RxComplianceAudit;
+import com.smarthealth.model.repo.DrugRepository;
+import com.smarthealth.model.repo.RxComplianceAuditRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+@Service
+public class RxComplianceService {
+
+    private final DrugRepository drugRepository;
+    private final RxComplianceAuditRepository auditRepository;
+    private final DeepSeekClient deepSeekClient;
+    private final AuditLogService auditLogService;
+    private final ObjectMapper objectMapper;
+
+    public RxComplianceService(DrugRepository drugRepository,
+                               RxComplianceAuditRepository auditRepository,
+                               DeepSeekClient deepSeekClient,
+                               AuditLogService auditLogService,
+<span class="fc" id="L28">                               ObjectMapper objectMapper) {</span>
+<span class="fc" id="L29">        this.drugRepository = drugRepository;</span>
+<span class="fc" id="L30">        this.auditRepository = auditRepository;</span>
+<span class="fc" id="L31">        this.deepSeekClient = deepSeekClient;</span>
+<span class="fc" id="L32">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L33">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L34">    }</span>
+
+    @Transactional
+    public Map&lt;String, Object&gt; auditPrescription(Long operatorId, String operatorRole, Long prescriptionId,
+                                                 Long consultationId, String allergyHistory, String diagnosis,
+                                                 List&lt;PrescriptionService.RxItemInput&gt; items) {
+<span class="pc bpc" id="L40" title="2 of 4 branches missed.">        if (items == null || items.isEmpty()) {</span>
+<span class="nc" id="L41">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;EMPTY_ITEMS&quot;, &quot;待审查处方药品列表不能为空&quot;);</span>
+        }
+<span class="fc" id="L43">        List&lt;Map&lt;String, Object&gt;&gt; findings = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L44">        boolean hardBlocked = false;</span>
+<span class="fc" id="L45">        String riskLevel = &quot;LOW&quot;;</span>
+<span class="fc" id="L46">        Map&lt;String, List&lt;String&gt;&gt; ingredientMap = new HashMap&lt;&gt;();</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        String safeAllergy = allergyHistory == null ? &quot;&quot; : allergyHistory;</span>
+
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        for (PrescriptionService.RxItemInput item : items) {</span>
+<span class="fc" id="L50">            Drug drug = drugRepository.findByDrugCode(item.drugCode())</span>
+<span class="pc" id="L51">                    .orElseThrow(() -&gt; new BusinessException(HttpStatus.BAD_REQUEST, &quot;DRUG_NOT_FOUND&quot;, &quot;药品编码不存在：&quot; + item.drugCode()));</span>
+
+<span class="fc bfc" id="L53" title="All 2 branches covered.">            if (!drug.isOnlineTransferAllowed()) {</span>
+<span class="fc" id="L54">                hardBlocked = true;</span>
+<span class="fc" id="L55">                riskLevel = &quot;HIGH&quot;;</span>
+<span class="fc" id="L56">                findings.add(Map.of(</span>
+                        &quot;ruleCode&quot;, &quot;RULE-RESTRICTED-DRUG&quot;,
+                        &quot;severity&quot;, &quot;HIGH&quot;,
+<span class="fc" id="L59">                        &quot;drugCode&quot;, drug.getDrugCode(),</span>
+<span class="fc" id="L60">                        &quot;drugName&quot;, drug.getDrugName(),</span>
+<span class="fc" id="L61">                        &quot;message&quot;, &quot;命中禁流转药品清单（&quot; + drug.getCategory() + &quot;），强制阻断线上流转，请线下院内处理&quot;</span>
+                ));
+            }
+<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (item.dailyDose() &gt; drug.getMaxDailyDose()) {</span>
+<span class="fc" id="L65">                riskLevel = &quot;HIGH&quot;;</span>
+<span class="fc" id="L66">                findings.add(Map.of(</span>
+                        &quot;ruleCode&quot;, &quot;RULE-OVER-DAILY-DOSE&quot;,
+                        &quot;severity&quot;, &quot;HIGH&quot;,
+<span class="fc" id="L69">                        &quot;drugCode&quot;, drug.getDrugCode(),</span>
+<span class="fc" id="L70">                        &quot;drugName&quot;, drug.getDrugName(),</span>
+<span class="fc" id="L71">                        &quot;message&quot;, &quot;单日剂量（&quot; + item.dailyDose() + &quot;）超过说明书安全上限（&quot; + drug.getMaxDailyDose() + &quot;）&quot;</span>
+                ));
+            }
+<span class="pc bpc" id="L74" title="2 of 6 branches missed.">            if (drug.getAllergyTag() != null &amp;&amp; !drug.getAllergyTag().isBlank() &amp;&amp; safeAllergy.contains(drug.getAllergyTag())) {</span>
+<span class="fc" id="L75">                riskLevel = &quot;HIGH&quot;;</span>
+<span class="fc" id="L76">                findings.add(Map.of(</span>
+                        &quot;ruleCode&quot;, &quot;RULE-ALLERGY-CONFLICT&quot;,
+                        &quot;severity&quot;, &quot;HIGH&quot;,
+<span class="fc" id="L79">                        &quot;drugCode&quot;, drug.getDrugCode(),</span>
+<span class="fc" id="L80">                        &quot;drugName&quot;, drug.getDrugName(),</span>
+<span class="fc" id="L81">                        &quot;message&quot;, &quot;与患者过敏史【&quot; + drug.getAllergyTag() + &quot;】冲突，存在严重过敏风险&quot;</span>
+                ));
+            }
+<span class="fc" id="L84">            ingredientMap.computeIfAbsent(drug.getActiveIngredient(), k -&gt; new ArrayList&lt;&gt;()).add(drug.getDrugName());</span>
+<span class="fc" id="L85">        }</span>
+
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        for (Map.Entry&lt;String, List&lt;String&gt;&gt; entry : ingredientMap.entrySet()) {</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">            if (entry.getValue().size() &gt; 1) {</span>
+<span class="fc" id="L89">                riskLevel = &quot;HIGH&quot;;</span>
+<span class="fc" id="L90">                findings.add(Map.of(</span>
+                        &quot;ruleCode&quot;, &quot;RULE-DUPLICATE-INGREDIENT&quot;,
+                        &quot;severity&quot;, &quot;HIGH&quot;,
+<span class="fc" id="L93">                        &quot;ingredient&quot;, entry.getKey(),</span>
+<span class="fc" id="L94">                        &quot;drugs&quot;, entry.getValue(),</span>
+<span class="fc" id="L95">                        &quot;message&quot;, &quot;存在重复活性成分【&quot; + entry.getKey() + &quot;】：涉及药品 &quot; + String.join(&quot;、&quot;, entry.getValue())</span>
+                ));
+            }
+<span class="fc" id="L98">        }</span>
+
+<span class="fc" id="L100">        String aiComment = deepSeekClient.chat(</span>
+                &quot;你是医院处方合理用药前置审查辅助助手。基于临床规则审查结果给出简明复核建议，严禁替医生或药师做最终决定。&quot;,
+<span class="fc" id="L102">                &quot;诊断：&quot; + diagnosis + &quot;；规则命中项数：&quot; + findings.size() + &quot;；高危阻断：&quot; + hardBlocked</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        ).orElse(findings.isEmpty()</span>
+<span class="fc" id="L104">                ? &quot;规则引擎未检出禁流转、超剂量、重复成分或过敏史冲突，仍请医生与执业药师结合临床最终复核。&quot;</span>
+<span class="fc" id="L105">                : &quot;规则引擎已检出 &quot; + findings.size() + &quot; 项高风险隐患，请逐条核对并修正处方后再提交审方。&quot;);</span>
+
+        String findingsJson;
+        try {
+<span class="fc" id="L109">            findingsJson = objectMapper.writeValueAsString(findings);</span>
+<span class="nc" id="L110">        } catch (Exception e) {</span>
+<span class="nc" id="L111">            findingsJson = &quot;[]&quot;;</span>
+<span class="fc" id="L112">        }</span>
+
+<span class="fc" id="L114">        RxComplianceAudit audit = new RxComplianceAudit();</span>
+<span class="fc" id="L115">        audit.setPrescriptionId(prescriptionId);</span>
+<span class="fc" id="L116">        audit.setConsultationId(consultationId);</span>
+<span class="fc" id="L117">        audit.setOperatorId(operatorId);</span>
+<span class="fc" id="L118">        audit.setOperatorRole(operatorRole);</span>
+<span class="fc" id="L119">        audit.setRiskLevel(riskLevel);</span>
+<span class="fc" id="L120">        audit.setHardBlocked(hardBlocked);</span>
+<span class="fc" id="L121">        audit.setFindingsJson(findingsJson);</span>
+<span class="fc" id="L122">        audit.setAiComment(aiComment);</span>
+<span class="fc" id="L123">        RxComplianceAudit saved = auditRepository.save(audit);</span>
+
+<span class="fc" id="L125">        auditLogService.record(operatorId, operatorRole, &quot;RX_COMPLIANCE_AUDIT&quot;, &quot;RX_AUDIT&quot;,</span>
+<span class="fc" id="L126">                String.valueOf(saved.getId()), &quot;处方合规审查完成，riskLevel=&quot; + riskLevel + &quot;, hardBlocked=&quot; + hardBlocked,</span>
+<span class="fc bfc" id="L127" title="All 2 branches covered.">                hardBlocked ? &quot;BLOCKED&quot; : &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L129">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L130">        result.put(&quot;auditId&quot;, saved.getId());</span>
+<span class="fc" id="L131">        result.put(&quot;riskLevel&quot;, riskLevel);</span>
+<span class="fc" id="L132">        result.put(&quot;hardBlocked&quot;, hardBlocked);</span>
+<span class="fc" id="L133">        result.put(&quot;findings&quot;, findings);</span>
+<span class="fc" id="L134">        result.put(&quot;aiComment&quot;, aiComment);</span>
+<span class="fc" id="L135">        result.put(&quot;disclaimer&quot;, &quot;合规审查结果由临床规则引擎与 AI 共同生成，最终处方与审方决策须由执业医师与执业药师人工确认。&quot;);</span>
+<span class="fc" id="L136">        return result;</span>
+    }
+
+    public List&lt;RxComplianceAudit&gt; listByPrescription(Long prescriptionId) {
+<span class="nc" id="L140">        return auditRepository.findByPrescriptionIdOrderByCreatedAtDesc(prescriptionId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

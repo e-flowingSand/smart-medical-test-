@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PrescriptionItem.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.model</a> &gt; <span class="el_source">PrescriptionItem.java</span></div><h1>PrescriptionItem.java</h1><pre class="source lang-java linenums">package com.smarthealth.model;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = &quot;prescription_items&quot;)
+<span class="fc" id="L7">public class PrescriptionItem {</span>
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;prescription_id&quot;, nullable = false)
+    private Long prescriptionId;
+
+    @Column(name = &quot;drug_code&quot;, nullable = false, length = 64)
+    private String drugCode;
+
+    @Column(name = &quot;drug_name&quot;, nullable = false, length = 128)
+    private String drugName;
+
+    @Column(nullable = false, length = 128)
+    private String specification;
+
+    @Column(nullable = false, length = 128)
+    private String dosage;
+
+<span class="fc" id="L27">    @Column(name = &quot;daily_dose&quot;, nullable = false)</span>
+    private int dailyDose = 1;
+
+    @Column(nullable = false, length = 64)
+    private String frequency;
+
+<span class="fc" id="L33">    @Column(nullable = false)</span>
+    private int days = 3;
+
+<span class="fc" id="L36">    @Column(nullable = false)</span>
+    private int quantity = 1;
+
+    @Column(name = &quot;expected_trace_code&quot;, nullable = false, length = 64)
+    private String expectedTraceCode;
+
+<span class="fc" id="L42">    public Long getId() { return id; }</span>
+<span class="nc" id="L43">    public void setId(Long id) { this.id = id; }</span>
+<span class="fc" id="L44">    public Long getPrescriptionId() { return prescriptionId; }</span>
+<span class="fc" id="L45">    public void setPrescriptionId(Long prescriptionId) { this.prescriptionId = prescriptionId; }</span>
+<span class="fc" id="L46">    public String getDrugCode() { return drugCode; }</span>
+<span class="fc" id="L47">    public void setDrugCode(String drugCode) { this.drugCode = drugCode; }</span>
+<span class="fc" id="L48">    public String getDrugName() { return drugName; }</span>
+<span class="fc" id="L49">    public void setDrugName(String drugName) { this.drugName = drugName; }</span>
+<span class="fc" id="L50">    public String getSpecification() { return specification; }</span>
+<span class="fc" id="L51">    public void setSpecification(String specification) { this.specification = specification; }</span>
+<span class="fc" id="L52">    public String getDosage() { return dosage; }</span>
+<span class="fc" id="L53">    public void setDosage(String dosage) { this.dosage = dosage; }</span>
+<span class="fc" id="L54">    public int getDailyDose() { return dailyDose; }</span>
+<span class="fc" id="L55">    public void setDailyDose(int dailyDose) { this.dailyDose = dailyDose; }</span>
+<span class="fc" id="L56">    public String getFrequency() { return frequency; }</span>
+<span class="fc" id="L57">    public void setFrequency(String frequency) { this.frequency = frequency; }</span>
+<span class="fc" id="L58">    public int getDays() { return days; }</span>
+<span class="fc" id="L59">    public void setDays(int days) { this.days = days; }</span>
+<span class="fc" id="L60">    public int getQuantity() { return quantity; }</span>
+<span class="fc" id="L61">    public void setQuantity(int quantity) { this.quantity = quantity; }</span>
+<span class="fc" id="L62">    public String getExpectedTraceCode() { return expectedTraceCode; }</span>
+<span class="fc" id="L63">    public void setExpectedTraceCode(String expectedTraceCode) { this.expectedTraceCode = expectedTraceCode; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

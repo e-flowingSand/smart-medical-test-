@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AiClinicalDecisionService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">AiClinicalDecisionService.java</span></div><h1>AiClinicalDecisionService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.AiConsultationLog;
+import com.smarthealth.model.Consultation;
+import com.smarthealth.model.ConsultationMessage;
+import com.smarthealth.model.repo.AiConsultationLogRepository;
+import com.smarthealth.model.repo.ConsultationMessageRepository;
+import com.smarthealth.model.repo.ConsultationRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class AiClinicalDecisionService {
+
+    public static final String DISCLAIMER = &quot;AI 辅助诊疗建议仅作临床参考，未经执业医师人工确认严禁写入正式病历或处方。&quot;;
+
+    private final ConsultationRepository consultationRepository;
+    private final ConsultationMessageRepository messageRepository;
+    private final AiConsultationLogRepository aiLogRepository;
+    private final DeepSeekClient deepSeekClient;
+    private final PrivacyCryptoService cryptoService;
+    private final AuditLogService auditLogService;
+
+    public AiClinicalDecisionService(ConsultationRepository consultationRepository,
+                                     ConsultationMessageRepository messageRepository,
+                                     AiConsultationLogRepository aiLogRepository,
+                                     DeepSeekClient deepSeekClient,
+                                     PrivacyCryptoService cryptoService,
+<span class="fc" id="L35">                                     AuditLogService auditLogService) {</span>
+<span class="fc" id="L36">        this.consultationRepository = consultationRepository;</span>
+<span class="fc" id="L37">        this.messageRepository = messageRepository;</span>
+<span class="fc" id="L38">        this.aiLogRepository = aiLogRepository;</span>
+<span class="fc" id="L39">        this.deepSeekClient = deepSeekClient;</span>
+<span class="fc" id="L40">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L41">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L42">    }</span>
+
+    @Transactional
+    public Map&lt;String, Object&gt; generateDecisionDraft(Long doctorId, Long consultationId) {
+<span class="fc" id="L46">        Consultation c = consultationRepository.findById(consultationId)</span>
+<span class="pc" id="L47">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;CONSULTATION_NOT_FOUND&quot;, &quot;问诊单不存在&quot;));</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">        if (!c.getDoctorId().equals(doctorId)) {</span>
+<span class="fc" id="L49">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;仅接诊医生本人可触发 AI 辅助诊疗决策&quot;);</span>
+        }
+
+<span class="fc" id="L52">        List&lt;ConsultationMessage&gt; msgs = messageRepository.findByConsultationIdOrderByCreatedAtAsc(consultationId);</span>
+<span class="fc" id="L53">        String msgDigest = msgs.stream()</span>
+<span class="fc" id="L54">                .map(m -&gt; &quot;[MSG#&quot; + m.getId() + &quot; &quot; + m.getSenderRole() + &quot;] &quot; + cryptoService.scrubFreeText(m.getContent()))</span>
+<span class="pc" id="L55">                .reduce((a, b) -&gt; a + &quot;\n&quot; + b)</span>
+<span class="fc" id="L56">                .orElse(&quot;无补充沟通记录&quot;);</span>
+
+<span class="fc" id="L58">        String maskedPrompt = &quot;主诉：&quot; + cryptoService.scrubFreeText(c.getChiefComplaint())</span>
+<span class="fc" id="L59">                + &quot;\n既往史：&quot; + cryptoService.scrubFreeText(c.getMedicalHistory())</span>
+<span class="fc" id="L60">                + &quot;\n过敏史：&quot; + cryptoService.scrubFreeText(c.getAllergyHistory())</span>
+                + &quot;\n医患对话：\n&quot; + msgDigest;
+
+<span class="fc" id="L63">        String aiSummary = deepSeekClient.chat(</span>
+                &quot;你是医院临床辅助决策助手，面向执业医生。请基于脱敏病史与医患对话输出结构化病历摘要与鉴别诊断参考，并注明依据来源，严禁自动开处方。&quot;,
+                maskedPrompt
+<span class="fc" id="L66">        ).orElse(&quot;结构化病历摘要：患者主诉【&quot; + c.getChiefComplaint() + &quot;】，既往史【&quot; + c.getMedicalHistory()</span>
+<span class="fc" id="L67">                + &quot;】，过敏史【&quot; + c.getAllergyHistory() + &quot;】。建议结合血常规/体征进一步鉴别诊断。&quot;);</span>
+
+<span class="fc" id="L69">        List&lt;String&gt; evidenceSources = List.of(</span>
+<span class="fc" id="L70">                &quot;主诉摘录：&quot; + c.getChiefComplaint(),</span>
+<span class="fc" id="L71">                &quot;过敏史核对：&quot; + c.getAllergyHistory(),</span>
+<span class="fc" id="L72">                &quot;对话留痕条数：&quot; + msgs.size() + &quot; 条&quot;</span>
+        );
+
+<span class="fc" id="L75">        AiConsultationLog log = new AiConsultationLog();</span>
+<span class="fc" id="L76">        log.setUserId(doctorId);</span>
+<span class="fc" id="L77">        log.setConsultationId(consultationId);</span>
+<span class="fc" id="L78">        log.setSessionId(&quot;CDSS-&quot; + consultationId);</span>
+<span class="fc" id="L79">        log.setScene(&quot;CLINICAL_DECISION&quot;);</span>
+<span class="fc" id="L80">        log.setRoundNo(1);</span>
+<span class="fc" id="L81">        log.setMaskedPrompt(maskedPrompt);</span>
+<span class="fc" id="L82">        log.setAiResponse(aiSummary);</span>
+<span class="fc" id="L83">        log.setIntercepted(false);</span>
+<span class="fc" id="L84">        log.setDisclaimerAccepted(true);</span>
+<span class="fc" id="L85">        log.setModelUsed(deepSeekClient.getModelName());</span>
+<span class="fc" id="L86">        aiLogRepository.save(log);</span>
+
+<span class="fc" id="L88">        auditLogService.record(doctorId, &quot;DOCTOR&quot;, &quot;AI_CLINICAL_DECISION&quot;, &quot;CONSULTATION&quot;,</span>
+<span class="fc" id="L89">                String.valueOf(consultationId), &quot;生成带依据来源的 AI 辅助病历草稿（未写入处方）&quot;, &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L91">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L92">        result.put(&quot;consultationId&quot;, consultationId);</span>
+<span class="fc" id="L93">        result.put(&quot;confirmedByDoctor&quot;, false);</span>
+<span class="fc" id="L94">        result.put(&quot;writtenToPrescription&quot;, false);</span>
+<span class="fc" id="L95">        result.put(&quot;structuredRecord&quot;, Map.of(</span>
+<span class="fc" id="L96">                &quot;chiefComplaint&quot;, c.getChiefComplaint(),</span>
+<span class="fc" id="L97">                &quot;medicalHistory&quot;, c.getMedicalHistory(),</span>
+<span class="fc" id="L98">                &quot;allergyHistory&quot;, c.getAllergyHistory(),</span>
+                &quot;aiNarrativeSummary&quot;, aiSummary
+        ));
+<span class="fc" id="L101">        result.put(&quot;diagnosticSuggestions&quot;, List.of(</span>
+<span class="fc" id="L102">                Map.of(&quot;candidate&quot;, inferCandidate(c.getChiefComplaint()), &quot;evidenceSources&quot;, evidenceSources)</span>
+        ));
+<span class="fc" id="L104">        result.put(&quot;evidenceSources&quot;, evidenceSources);</span>
+<span class="fc" id="L105">        result.put(&quot;modelUsed&quot;, deepSeekClient.getModelName());</span>
+<span class="fc" id="L106">        result.put(&quot;disclaimer&quot;, DISCLAIMER);</span>
+<span class="fc" id="L107">        return result;</span>
+    }
+
+    private String inferCandidate(String complaint) {
+<span class="pc bpc" id="L111" title="5 of 6 branches missed.">        if (complaint.contains(&quot;咳嗽&quot;) || complaint.contains(&quot;发烧&quot;) || complaint.contains(&quot;咽痛&quot;)) {</span>
+<span class="fc" id="L112">            return &quot;急性上呼吸道感染待排（需医师结合查体确认）&quot;;</span>
+        }
+<span class="nc bnc" id="L114" title="All 4 branches missed.">        if (complaint.contains(&quot;腹痛&quot;) || complaint.contains(&quot;腹泻&quot;)) {</span>
+<span class="nc" id="L115">            return &quot;急性胃肠炎待排（需医师结合体征确认）&quot;;</span>
+        }
+<span class="nc" id="L117">        return &quot;待执业医师综合评估后明确临床诊断&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

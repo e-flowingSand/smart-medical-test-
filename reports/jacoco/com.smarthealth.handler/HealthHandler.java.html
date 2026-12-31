@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HealthHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.handler</a> &gt; <span class="el_source">HealthHandler.java</span></div><h1>HealthHandler.java</h1><pre class="source lang-java linenums">package com.smarthealth.handler;
+
+import com.smarthealth.common.ApiResponse;
+import com.smarthealth.model.Drug;
+import com.smarthealth.model.repo.DrugRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping(&quot;/api&quot;)
+public class HealthHandler {
+
+    private final DataSource dataSource;
+    private final DrugRepository drugRepository;
+
+<span class="fc" id="L26">    public HealthHandler(DataSource dataSource, DrugRepository drugRepository) {</span>
+<span class="fc" id="L27">        this.dataSource = dataSource;</span>
+<span class="fc" id="L28">        this.drugRepository = drugRepository;</span>
+<span class="fc" id="L29">    }</span>
+
+    @GetMapping(&quot;/health&quot;)
+    public ResponseEntity&lt;ApiResponse&lt;Map&lt;String, Object&gt;&gt;&gt; health() {
+<span class="fc" id="L33">        Map&lt;String, Object&gt; status = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L34">        status.put(&quot;service&quot;, &quot;smart-health-platform&quot;);</span>
+<span class="fc" id="L35">        status.put(&quot;timestamp&quot;, Instant.now().toString());</span>
+<span class="fc" id="L36">        try (Connection conn = dataSource.getConnection()) {</span>
+<span class="fc" id="L37">            boolean valid = conn.isValid(2);</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">            status.put(&quot;status&quot;, valid ? &quot;UP&quot; : &quot;DOWN&quot;);</span>
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">            status.put(&quot;database&quot;, valid ? &quot;UP&quot; : &quot;DOWN&quot;);</span>
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">            return valid</span>
+<span class="fc" id="L41">                    ? ResponseEntity.ok(ApiResponse.ok(status))</span>
+<span class="pc" id="L42">                    : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiResponse&lt;&gt;(503, &quot;DB不可用&quot;, status));</span>
+<span class="nc" id="L43">        } catch (Exception e) {</span>
+<span class="nc" id="L44">            status.put(&quot;status&quot;, &quot;DOWN&quot;);</span>
+<span class="nc" id="L45">            status.put(&quot;database&quot;, &quot;DOWN&quot;);</span>
+<span class="nc" id="L46">            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiResponse&lt;&gt;(503, &quot;数据库连接失败&quot;, status));</span>
+        }
+    }
+
+    @GetMapping(&quot;/drugs&quot;)
+    public ApiResponse&lt;List&lt;Drug&gt;&gt; listDrugs() {
+<span class="fc" id="L52">        return ApiResponse.ok(drugRepository.findAll());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

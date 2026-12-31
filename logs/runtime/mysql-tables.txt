@@ -1,0 +1,15 @@
+Tables_in_yyj_med
+ai_consultation_logs
+appointments
+audit_logs
+consultation_messages
+consultations
+drugs
+prescription_items
+prescription_verifications
+prescriptions
+rx_compliance_audits
+schedule_slots
+sms_codes
+users
+whitelist_entries

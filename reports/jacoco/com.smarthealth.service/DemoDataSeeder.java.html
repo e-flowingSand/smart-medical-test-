@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoDataSeeder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">DemoDataSeeder.java</span></div><h1>DemoDataSeeder.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.model.Drug;
+import com.smarthealth.model.Role;
+import com.smarthealth.model.ScheduleSlot;
+import com.smarthealth.model.User;
+import com.smarthealth.model.repo.DrugRepository;
+import com.smarthealth.model.repo.ScheduleSlotRepository;
+import com.smarthealth.model.repo.UserRepository;
+import com.smarthealth.model.repo.WhitelistEntryRepository;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+@Component
+public class DemoDataSeeder implements CommandLineRunner {
+
+    private final UserRepository userRepository;
+    private final WhitelistEntryRepository whitelistRepository;
+    private final ScheduleSlotRepository slotRepository;
+    private final DrugRepository drugRepository;
+    private final AuthService authService;
+    private final WhitelistService whitelistService;
+    private final PrivacyCryptoService cryptoService;
+
+    public DemoDataSeeder(UserRepository userRepository,
+                          WhitelistEntryRepository whitelistRepository,
+                          ScheduleSlotRepository slotRepository,
+                          DrugRepository drugRepository,
+                          AuthService authService,
+                          WhitelistService whitelistService,
+<span class="fc" id="L37">                          PrivacyCryptoService cryptoService) {</span>
+<span class="fc" id="L38">        this.userRepository = userRepository;</span>
+<span class="fc" id="L39">        this.whitelistRepository = whitelistRepository;</span>
+<span class="fc" id="L40">        this.slotRepository = slotRepository;</span>
+<span class="fc" id="L41">        this.drugRepository = drugRepository;</span>
+<span class="fc" id="L42">        this.authService = authService;</span>
+<span class="fc" id="L43">        this.whitelistService = whitelistService;</span>
+<span class="fc" id="L44">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L45">    }</span>
+
+    @Override
+    public void run(String... args) {
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (userRepository.count() == 0) {</span>
+<span class="fc" id="L50">            User admin = createStaff(&quot;admin1&quot;, &quot;13900000001&quot;, &quot;王管事&quot;, &quot;140105198001010011&quot;, Role.ADMIN, &quot;信息科&quot;);</span>
+<span class="fc" id="L51">            User doctor = createStaff(&quot;doctor1&quot;, &quot;13900000002&quot;, &quot;李明医&quot;, &quot;140105198205050022&quot;, Role.DOCTOR, &quot;呼吸内科&quot;);</span>
+<span class="fc" id="L52">            User doctor2 = createStaff(&quot;doctor2&quot;, &quot;13900000005&quot;, &quot;周胃肠&quot;, &quot;140105198406060055&quot;, Role.DOCTOR, &quot;消化内科&quot;);</span>
+<span class="fc" id="L53">            createStaff(&quot;pharmacist1&quot;, &quot;13900000003&quot;, &quot;陈审药&quot;, &quot;140105198608080033&quot;, Role.PHARMACIST, &quot;药学部&quot;);</span>
+<span class="fc" id="L54">            createStaff(&quot;pharmacy1&quot;, &quot;13900000004&quot;, &quot;赵核销&quot;, &quot;140105199009090044&quot;, Role.PHARMACY_STAFF, &quot;院外合作药房&quot;);</span>
+
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">            if (whitelistRepository.count() == 0) {</span>
+<span class="fc" id="L57">                whitelistService.addPatientWhitelist(admin.getId(), &quot;测试患者甲&quot;, &quot;140105199501011234&quot;);</span>
+<span class="fc" id="L58">                whitelistService.addPatientWhitelist(admin.getId(), &quot;测试患者乙&quot;, &quot;14010519920308432X&quot;);</span>
+            }
+
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">            if (slotRepository.count() == 0) {</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">                for (int d = 1; d &lt;= 5; d++) {</span>
+<span class="fc" id="L63">                    LocalDate date = LocalDate.now().plusDays(d);</span>
+<span class="fc" id="L64">                    slotRepository.save(buildSlot(doctor.getId(), &quot;李*医&quot;, &quot;呼吸内科&quot;, date, &quot;上午 09:00-11:30&quot;, LocalTime.of(9, 0), 300, new BigDecimal(&quot;25.00&quot;)));</span>
+<span class="fc" id="L65">                    slotRepository.save(buildSlot(doctor2.getId(), &quot;周*肠&quot;, &quot;消化内科&quot;, date, &quot;下午 14:30-17:00&quot;, LocalTime.of(14, 30), 300, new BigDecimal(&quot;25.00&quot;)));</span>
+                }
+            }
+        }
+
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        if (drugRepository.count() == 0) {</span>
+<span class="fc" id="L71">            drugRepository.saveAll(List.of(</span>
+<span class="fc" id="L72">                    buildDrug(&quot;D001&quot;, &quot;阿莫西林胶囊&quot;, &quot;0.25g*24粒&quot;, &quot;NORMAL&quot;, true, 3, &quot;阿莫西林&quot;, &quot;青霉素&quot;),</span>
+<span class="fc" id="L73">                    buildDrug(&quot;D002&quot;, &quot;对乙酰氨基酚片&quot;, &quot;0.5g*12片&quot;, &quot;NORMAL&quot;, true, 4, &quot;对乙酰氨基酚&quot;, null),</span>
+<span class="fc" id="L74">                    buildDrug(&quot;D003&quot;, &quot;复方氨酚烷胺胶囊&quot;, &quot;12粒/盒&quot;, &quot;NORMAL&quot;, true, 2, &quot;对乙酰氨基酚&quot;, null),</span>
+<span class="fc" id="L75">                    buildDrug(&quot;D004&quot;, &quot;蓝芩口服液&quot;, &quot;10ml*6支&quot;, &quot;NORMAL&quot;, true, 3, &quot;板蓝根/黄芩&quot;, null),</span>
+<span class="fc" id="L76">                    buildDrug(&quot;D901&quot;, &quot;吗啡缓释片&quot;, &quot;30mg*10片&quot;, &quot;NARCOTIC&quot;, false, 2, &quot;硫酸吗啡&quot;, null),</span>
+<span class="fc" id="L77">                    buildDrug(&quot;D902&quot;, &quot;地西泮片&quot;, &quot;2.5mg*20片&quot;, &quot;PSYCHOTROPIC&quot;, false, 2, &quot;地西泮&quot;, null),</span>
+<span class="fc" id="L78">                    buildDrug(&quot;D903&quot;, &quot;含可待因复方口服液&quot;, &quot;100ml/瓶&quot;, &quot;SPECIAL_COMPOUND&quot;, false, 3, &quot;磷酸可待因&quot;, null),</span>
+<span class="fc" id="L79">                    buildDrug(&quot;D904&quot;, &quot;门冬胰岛素注射液（冷藏）&quot;, &quot;3ml:300单位&quot;, &quot;COLD_CHAIN&quot;, false, 3, &quot;门冬胰岛素&quot;, null)</span>
+            ));
+        }
+<span class="fc" id="L82">    }</span>
+
+    private User createStaff(String username, String phone, String realName, String idCard, Role role, String dept) {
+<span class="fc" id="L85">        User u = new User();</span>
+<span class="fc" id="L86">        u.setUsername(username);</span>
+<span class="fc" id="L87">        u.setPhoneEncrypted(cryptoService.encrypt(phone));</span>
+<span class="fc" id="L88">        u.setPhoneHash(cryptoService.sha256Hex(phone));</span>
+<span class="fc" id="L89">        u.setPhoneMasked(cryptoService.maskPhone(phone));</span>
+<span class="fc" id="L90">        u.setPasswordHash(authService.encodePassword(&quot;MedDemo@2026&quot;));</span>
+<span class="fc" id="L91">        u.setRole(role);</span>
+<span class="fc" id="L92">        u.setDepartment(dept);</span>
+<span class="fc" id="L93">        u.setRealNameEncrypted(cryptoService.encrypt(realName));</span>
+<span class="fc" id="L94">        u.setRealNameMasked(cryptoService.maskName(realName));</span>
+<span class="fc" id="L95">        u.setIdCardEncrypted(cryptoService.encrypt(idCard));</span>
+<span class="fc" id="L96">        u.setIdCardHash(cryptoService.sha256Hex(idCard));</span>
+<span class="fc" id="L97">        u.setIdCardMasked(cryptoService.maskIdCard(idCard));</span>
+<span class="fc" id="L98">        u.setVerified(true);</span>
+<span class="fc" id="L99">        u.setStatus(&quot;ACTIVE&quot;);</span>
+<span class="fc" id="L100">        return userRepository.save(u);</span>
+    }
+
+    private ScheduleSlot buildSlot(Long doctorId, String doctorName, String dept, LocalDate date,
+                                   String period, LocalTime time, int quota, BigDecimal fee) {
+<span class="fc" id="L105">        ScheduleSlot s = new ScheduleSlot();</span>
+<span class="fc" id="L106">        s.setDoctorId(doctorId);</span>
+<span class="fc" id="L107">        s.setDoctorName(doctorName);</span>
+<span class="fc" id="L108">        s.setDepartment(dept);</span>
+<span class="fc" id="L109">        s.setSlotDate(date);</span>
+<span class="fc" id="L110">        s.setTimePeriod(period);</span>
+<span class="fc" id="L111">        s.setStartTime(LocalDateTime.of(date, time));</span>
+<span class="fc" id="L112">        s.setTotalQuota(quota);</span>
+<span class="fc" id="L113">        s.setRemainingQuota(quota);</span>
+<span class="fc" id="L114">        s.setFee(fee);</span>
+<span class="fc" id="L115">        return s;</span>
+    }
+
+    private Drug buildDrug(String code, String name, String spec, String category,
+                           boolean allowed, int maxDailyDose, String ingredient, String allergyTag) {
+<span class="fc" id="L120">        Drug d = new Drug();</span>
+<span class="fc" id="L121">        d.setDrugCode(code);</span>
+<span class="fc" id="L122">        d.setDrugName(name);</span>
+<span class="fc" id="L123">        d.setSpecification(spec);</span>
+<span class="fc" id="L124">        d.setCategory(category);</span>
+<span class="fc" id="L125">        d.setOnlineTransferAllowed(allowed);</span>
+<span class="fc" id="L126">        d.setMaxDailyDose(maxDailyDose);</span>
+<span class="fc" id="L127">        d.setActiveIngredient(ingredient);</span>
+<span class="fc" id="L128">        d.setAllergyTag(allergyTag);</span>
+<span class="fc" id="L129">        return d;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

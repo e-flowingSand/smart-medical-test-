@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">AuthService.java</span></div><h1>AuthService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.Role;
+import com.smarthealth.model.SmsCode;
+import com.smarthealth.model.User;
+import com.smarthealth.model.repo.SmsCodeRepository;
+import com.smarthealth.model.repo.UserRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+@Service
+public class AuthService {
+
+<span class="fc" id="L23">    private static final Pattern PHONE_REGEX = Pattern.compile(&quot;^1[3-9]\\d{9}$&quot;);</span>
+    private final UserRepository userRepository;
+    private final SmsCodeRepository smsCodeRepository;
+    private final PrivacyCryptoService cryptoService;
+    private final JwtService jwtService;
+    private final AuditLogService auditLogService;
+<span class="fc" id="L29">    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();</span>
+<span class="fc" id="L30">    private final SecureRandom random = new SecureRandom();</span>
+
+    public AuthService(UserRepository userRepository,
+                       SmsCodeRepository smsCodeRepository,
+                       PrivacyCryptoService cryptoService,
+                       JwtService jwtService,
+<span class="fc" id="L36">                       AuditLogService auditLogService) {</span>
+<span class="fc" id="L37">        this.userRepository = userRepository;</span>
+<span class="fc" id="L38">        this.smsCodeRepository = smsCodeRepository;</span>
+<span class="fc" id="L39">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L40">        this.jwtService = jwtService;</span>
+<span class="fc" id="L41">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L42">    }</span>
+
+    @Transactional
+    public Map&lt;String, Object&gt; sendSmsCode(String phone) {
+<span class="fc" id="L46">        validatePhone(phone);</span>
+<span class="fc" id="L47">        String phoneHash = cryptoService.sha256Hex(phone);</span>
+<span class="fc" id="L48">        String code = String.format(&quot;%06d&quot;, random.nextInt(1_000_000));</span>
+<span class="fc" id="L49">        SmsCode sms = new SmsCode();</span>
+<span class="fc" id="L50">        sms.setPhoneHash(phoneHash);</span>
+<span class="fc" id="L51">        sms.setCode(code);</span>
+<span class="fc" id="L52">        sms.setExpiresAt(LocalDateTime.now().plusMinutes(5));</span>
+<span class="fc" id="L53">        sms.setUsed(false);</span>
+<span class="fc" id="L54">        sms.setFailCount(0);</span>
+<span class="fc" id="L55">        smsCodeRepository.save(sms);</span>
+
+<span class="fc" id="L57">        String masked = cryptoService.maskPhone(phone);</span>
+<span class="fc" id="L58">        auditLogService.record(null, &quot;PATIENT&quot;, &quot;SEND_SMS_CODE&quot;, &quot;AUTH&quot;, masked,</span>
+                &quot;向脱敏手机号发送登录验证码&quot;, &quot;SUCCESS&quot;);
+<span class="fc" id="L60">        Map&lt;String, Object&gt; result = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L61">        result.put(&quot;maskedPhone&quot;, masked);</span>
+<span class="fc" id="L62">        result.put(&quot;expiresInSeconds&quot;, 300);</span>
+<span class="fc" id="L63">        result.put(&quot;demoCode&quot;, code);</span>
+<span class="fc" id="L64">        return result;</span>
+    }
+
+    @Transactional
+    public Map&lt;String, Object&gt; patientLogin(String phone, String code) {
+<span class="fc" id="L69">        validatePhone(phone);</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">        if (code == null || !code.matches(&quot;^\\d{6}$&quot;)) {</span>
+<span class="nc" id="L71">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_SMS_CODE&quot;, &quot;验证码须为 6 位数字&quot;);</span>
+        }
+<span class="fc" id="L73">        String phoneHash = cryptoService.sha256Hex(phone);</span>
+<span class="fc" id="L74">        SmsCode sms = smsCodeRepository.findTopByPhoneHashOrderByCreatedAtDesc(phoneHash)</span>
+<span class="pc" id="L75">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.UNAUTHORIZED, &quot;CODE_NOT_FOUND&quot;, &quot;请先获取验证码&quot;));</span>
+
+<span class="fc" id="L77">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="pc bpc" id="L78" title="3 of 4 branches missed.">        if (sms.getLockedUntil() != null &amp;&amp; now.isBefore(sms.getLockedUntil())) {</span>
+<span class="nc" id="L79">            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;SMS_LOCKED&quot;, &quot;验证码连续错误次数过多，请 15 分钟后重试&quot;);</span>
+        }
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (sms.isUsed()) {</span>
+<span class="fc" id="L82">            throw new BusinessException(HttpStatus.UNAUTHORIZED, &quot;CODE_USED&quot;, &quot;验证码已使用，请重新获取&quot;);</span>
+        }
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (now.isAfter(sms.getExpiresAt())) {</span>
+<span class="fc" id="L85">            throw new BusinessException(HttpStatus.UNAUTHORIZED, &quot;CODE_EXPIRED&quot;, &quot;验证码已过期，请重新获取&quot;);</span>
+        }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (!sms.getCode().equals(code)) {</span>
+<span class="fc" id="L88">            int fails = sms.getFailCount() + 1;</span>
+<span class="fc" id="L89">            sms.setFailCount(fails);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (fails &gt;= 5) {</span>
+<span class="fc" id="L91">                sms.setLockedUntil(now.plusMinutes(15));</span>
+            }
+<span class="fc" id="L93">            smsCodeRepository.save(sms);</span>
+<span class="fc" id="L94">            auditLogService.record(null, &quot;PATIENT&quot;, &quot;PATIENT_LOGIN&quot;, &quot;AUTH&quot;, cryptoService.maskPhone(phone),</span>
+                    &quot;短信验证码校验失败，累计失败次数=&quot; + fails, &quot;FAILED&quot;);
+<span class="fc bfc" id="L96" title="All 2 branches covered.">            if (fails &gt;= 5) {</span>
+<span class="fc" id="L97">                throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;SMS_LOCKED&quot;, &quot;验证码连续错误 5 次，已锁定 15 分钟&quot;);</span>
+            }
+<span class="fc" id="L99">            throw new BusinessException(HttpStatus.UNAUTHORIZED, &quot;CODE_MISMATCH&quot;, &quot;验证码错误&quot;);</span>
+        }
+
+<span class="fc" id="L102">        sms.setUsed(true);</span>
+<span class="fc" id="L103">        smsCodeRepository.save(sms);</span>
+
+<span class="fc" id="L105">        User user = userRepository.findByPhoneHash(phoneHash).orElseGet(() -&gt; {</span>
+<span class="fc" id="L106">            User created = new User();</span>
+<span class="fc" id="L107">            created.setPhoneEncrypted(cryptoService.encrypt(phone));</span>
+<span class="fc" id="L108">            created.setPhoneHash(phoneHash);</span>
+<span class="fc" id="L109">            created.setPhoneMasked(cryptoService.maskPhone(phone));</span>
+<span class="fc" id="L110">            created.setRole(Role.PATIENT);</span>
+<span class="fc" id="L111">            created.setVerified(false);</span>
+<span class="fc" id="L112">            created.setStatus(&quot;ACTIVE&quot;);</span>
+<span class="fc" id="L113">            return userRepository.save(created);</span>
+        });
+
+<span class="fc" id="L116">        checkAccountStatus(user);</span>
+<span class="fc" id="L117">        String token = jwtService.generateToken(user.getId(), user.getRole(), user.isVerified());</span>
+<span class="fc" id="L118">        auditLogService.record(user.getId(), user.getRole().name(), &quot;PATIENT_LOGIN&quot;, &quot;USER&quot;,</span>
+<span class="fc" id="L119">                String.valueOf(user.getId()), &quot;患者验证码登录成功&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L120">        return buildLoginResponse(user, token);</span>
+    }
+
+    @Transactional
+    public Map&lt;String, Object&gt; staffLogin(String username, String password) {
+<span class="pc bpc" id="L125" title="4 of 8 branches missed.">        if (username == null || username.isBlank() || password == null || password.isBlank()) {</span>
+<span class="nc" id="L126">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_CREDENTIALS&quot;, &quot;账号与密码不能为空&quot;);</span>
+        }
+<span class="fc" id="L128">        User user = userRepository.findByUsername(username.trim())</span>
+<span class="pc" id="L129">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.UNAUTHORIZED, &quot;BAD_CREDENTIALS&quot;, &quot;账号或密码错误&quot;));</span>
+<span class="fc" id="L130">        checkAccountStatus(user);</span>
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">        if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {</span>
+<span class="fc" id="L132">            auditLogService.record(user.getId(), user.getRole().name(), &quot;STAFF_LOGIN&quot;, &quot;USER&quot;,</span>
+<span class="fc" id="L133">                    String.valueOf(user.getId()), &quot;专业角色登录密码错误&quot;, &quot;FAILED&quot;);</span>
+<span class="fc" id="L134">            throw new BusinessException(HttpStatus.UNAUTHORIZED, &quot;BAD_CREDENTIALS&quot;, &quot;账号或密码错误&quot;);</span>
+        }
+<span class="fc" id="L136">        String token = jwtService.generateToken(user.getId(), user.getRole(), true);</span>
+<span class="fc" id="L137">        auditLogService.record(user.getId(), user.getRole().name(), &quot;STAFF_LOGIN&quot;, &quot;USER&quot;,</span>
+<span class="fc" id="L138">                String.valueOf(user.getId()), &quot;专业角色登录成功&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L139">        return buildLoginResponse(user, token);</span>
+    }
+
+    public Map&lt;String, Object&gt; getMaskedProfile(Long userId) {
+<span class="nc" id="L143">        User user = userRepository.findById(userId)</span>
+<span class="nc" id="L144">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;USER_NOT_FOUND&quot;, &quot;用户不存在&quot;));</span>
+<span class="nc" id="L145">        return toMaskedUserMap(user);</span>
+    }
+
+    public String encodePassword(String rawPassword) {
+<span class="fc" id="L149">        return passwordEncoder.encode(rawPassword);</span>
+    }
+
+    private void validatePhone(String phone) {
+<span class="pc bpc" id="L153" title="1 of 4 branches missed.">        if (phone == null || !PHONE_REGEX.matcher(phone).matches()) {</span>
+<span class="fc" id="L154">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_PHONE&quot;, &quot;手机号格式错误，请输入 11 位中国大陆手机号&quot;);</span>
+        }
+<span class="fc" id="L156">    }</span>
+
+    private void checkAccountStatus(User user) {
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">        if (&quot;REVOKED&quot;.equals(user.getStatus())) {</span>
+<span class="nc" id="L160">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;ACCOUNT_REVOKED&quot;, &quot;账号已注销，无法登录&quot;);</span>
+        }
+<span class="pc bpc" id="L162" title="1 of 4 branches missed.">        if (&quot;FROZEN&quot;.equals(user.getStatus()) &amp;&amp; user.getFrozenUntil() != null</span>
+<span class="pc bpc" id="L163" title="1 of 2 branches missed.">                &amp;&amp; LocalDateTime.now().isBefore(user.getFrozenUntil())) {</span>
+<span class="fc" id="L164">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;ACCOUNT_FROZEN&quot;,</span>
+<span class="fc" id="L165">                    &quot;账号因违规已移出白名单并冻结 90 天，解冻时间：&quot; + user.getFrozenUntil());</span>
+        }
+<span class="fc" id="L167">    }</span>
+
+    private Map&lt;String, Object&gt; buildLoginResponse(User user, String token) {
+<span class="fc" id="L170">        Map&lt;String, Object&gt; res = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L171">        res.put(&quot;token&quot;, token);</span>
+<span class="fc" id="L172">        res.put(&quot;role&quot;, user.getRole().name());</span>
+<span class="fc" id="L173">        res.put(&quot;redirectPath&quot;, user.getRole().getDefaultRoute());</span>
+<span class="fc" id="L174">        res.put(&quot;verified&quot;, user.isVerified());</span>
+<span class="fc" id="L175">        res.put(&quot;user&quot;, toMaskedUserMap(user));</span>
+<span class="fc" id="L176">        return res;</span>
+    }
+
+    public Map&lt;String, Object&gt; toMaskedUserMap(User user) {
+<span class="fc" id="L180">        Map&lt;String, Object&gt; map = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L181">        map.put(&quot;id&quot;, user.getId());</span>
+<span class="fc" id="L182">        map.put(&quot;username&quot;, user.getUsername());</span>
+<span class="fc" id="L183">        map.put(&quot;role&quot;, user.getRole().name());</span>
+<span class="fc" id="L184">        map.put(&quot;department&quot;, user.getDepartment());</span>
+<span class="fc" id="L185">        map.put(&quot;phoneMasked&quot;, user.getPhoneMasked());</span>
+<span class="fc" id="L186">        map.put(&quot;realNameMasked&quot;, user.getRealNameMasked());</span>
+<span class="fc" id="L187">        map.put(&quot;idCardMasked&quot;, user.getIdCardMasked());</span>
+<span class="fc" id="L188">        map.put(&quot;verified&quot;, user.isVerified());</span>
+<span class="fc" id="L189">        map.put(&quot;status&quot;, user.getStatus());</span>
+<span class="fc" id="L190">        map.put(&quot;noShowCount&quot;, user.getNoShowCount());</span>
+<span class="fc" id="L191">        map.put(&quot;bookingLockedUntil&quot;, user.getBookingLockedUntil());</span>
+<span class="fc" id="L192">        return map;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

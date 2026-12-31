@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppointmentService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">AppointmentService.java</span></div><h1>AppointmentService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.Appointment;
+import com.smarthealth.model.ScheduleSlot;
+import com.smarthealth.model.User;
+import com.smarthealth.model.repo.AppointmentRepository;
+import com.smarthealth.model.repo.ScheduleSlotRepository;
+import com.smarthealth.model.repo.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class AppointmentService {
+
+    private final ScheduleSlotRepository slotRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final UserRepository userRepository;
+    private final AuditLogService auditLogService;
+    private final int advanceDays;
+    private final int cancelHoursBefore;
+    private final int noShowThreshold;
+    private final int noShowLockDays;
+
+    public AppointmentService(ScheduleSlotRepository slotRepository,
+                              AppointmentRepository appointmentRepository,
+                              UserRepository userRepository,
+                              AuditLogService auditLogService,
+                              @Value(&quot;${app.rules.advance-booking-days:7}&quot;) int advanceDays,
+                              @Value(&quot;${app.rules.cancel-hours-before:2}&quot;) int cancelHoursBefore,
+                              @Value(&quot;${app.rules.no-show-threshold:3}&quot;) int noShowThreshold,
+<span class="fc" id="L39">                              @Value(&quot;${app.rules.no-show-lock-days:30}&quot;) int noShowLockDays) {</span>
+<span class="fc" id="L40">        this.slotRepository = slotRepository;</span>
+<span class="fc" id="L41">        this.appointmentRepository = appointmentRepository;</span>
+<span class="fc" id="L42">        this.userRepository = userRepository;</span>
+<span class="fc" id="L43">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L44">        this.advanceDays = advanceDays;</span>
+<span class="fc" id="L45">        this.cancelHoursBefore = cancelHoursBefore;</span>
+<span class="fc" id="L46">        this.noShowThreshold = noShowThreshold;</span>
+<span class="fc" id="L47">        this.noShowLockDays = noShowLockDays;</span>
+<span class="fc" id="L48">    }</span>
+
+    public List&lt;ScheduleSlot&gt; listAvailableSlots() {
+<span class="fc" id="L51">        LocalDate today = LocalDate.now();</span>
+<span class="fc" id="L52">        return slotRepository.findBySlotDateBetweenOrderByStartTimeAsc(today, today.plusDays(advanceDays));</span>
+    }
+
+    public List&lt;Appointment&gt; listPatientAppointments(Long patientId) {
+<span class="nc" id="L56">        return appointmentRepository.findByPatientIdOrderByCreatedAtDesc(patientId);</span>
+    }
+
+    @Transactional
+    public Appointment createAppointment(Long patientId, Long slotId) {
+<span class="fc" id="L61">        User patient = userRepository.findById(patientId)</span>
+<span class="pc" id="L62">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;USER_NOT_FOUND&quot;, &quot;患者账号不存在&quot;));</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        if (!patient.isVerified()) {</span>
+<span class="fc" id="L64">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;UNVERIFIED_PATIENT&quot;, &quot;请先完成医院实名白名单双重校验后再挂号&quot;);</span>
+        }
+<span class="fc" id="L66">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (patient.getBookingLockedUntil() != null &amp;&amp; now.isBefore(patient.getBookingLockedUntil())) {</span>
+<span class="fc" id="L68">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;BOOKING_LOCKED&quot;,</span>
+<span class="fc" id="L69">                    &quot;因累计爽约达到 3 次，预约功能已锁定 30 天，解锁时间：&quot; + patient.getBookingLockedUntil());</span>
+        }
+
+<span class="fc" id="L72">        ScheduleSlot slot = slotRepository.findById(slotId)</span>
+<span class="pc" id="L73">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;SLOT_NOT_FOUND&quot;, &quot;号源不存在&quot;));</span>
+<span class="fc" id="L74">        LocalDate maxDate = LocalDate.now().plusDays(advanceDays);</span>
+<span class="pc bpc" id="L75" title="2 of 4 branches missed.">        if (slot.getSlotDate().isAfter(maxDate) || slot.getSlotDate().isBefore(LocalDate.now())) {</span>
+<span class="nc" id="L76">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;OUT_OF_WINDOW&quot;, &quot;仅开放未来 7 天内的号源预约&quot;);</span>
+        }
+<span class="pc bpc" id="L78" title="1 of 2 branches missed.">        if (slot.getRemainingQuota() &lt;= 0) {</span>
+<span class="nc" id="L79">            throw new BusinessException(HttpStatus.CONFLICT, &quot;QUOTA_EXHAUSTED&quot;, &quot;当前时段号源已约满&quot;);</span>
+        }
+<span class="fc" id="L81">        boolean duplicate = appointmentRepository.existsByPatientIdAndVisitTimeAndStatusIn(</span>
+<span class="fc" id="L82">                patientId, slot.getStartTime(), List.of(&quot;PENDING_PAY&quot;, &quot;PAID&quot;, &quot;COMPLETED&quot;));</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">        if (duplicate) {</span>
+<span class="fc" id="L84">            throw new BusinessException(HttpStatus.CONFLICT, &quot;DUPLICATE_SLOT&quot;, &quot;同一就诊时段每位患者限挂一个号&quot;);</span>
+        }
+
+<span class="fc" id="L87">        slot.setRemainingQuota(slot.getRemainingQuota() - 1);</span>
+<span class="fc" id="L88">        slotRepository.save(slot);</span>
+
+<span class="fc" id="L90">        Appointment appt = new Appointment();</span>
+<span class="fc" id="L91">        appt.setAppointmentNo(&quot;APT-&quot; + UUID.randomUUID().toString().substring(0, 8).toUpperCase());</span>
+<span class="fc" id="L92">        appt.setPatientId(patientId);</span>
+<span class="fc" id="L93">        appt.setDoctorId(slot.getDoctorId());</span>
+<span class="fc" id="L94">        appt.setSlotId(slotId);</span>
+<span class="fc" id="L95">        appt.setDepartment(slot.getDepartment());</span>
+<span class="fc" id="L96">        appt.setVisitTime(slot.getStartTime());</span>
+<span class="fc" id="L97">        appt.setFee(slot.getFee());</span>
+<span class="fc" id="L98">        appt.setStatus(&quot;PENDING_PAY&quot;);</span>
+<span class="fc" id="L99">        Appointment saved = appointmentRepository.save(appt);</span>
+
+<span class="fc" id="L101">        auditLogService.record(patientId, &quot;PATIENT&quot;, &quot;CREATE_APPOINTMENT&quot;, &quot;APPOINTMENT&quot;,</span>
+<span class="fc" id="L102">                saved.getAppointmentNo(), &quot;创建挂号单，科室=&quot; + slot.getDepartment(), &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L103">        return saved;</span>
+    }
+
+    @Transactional
+    public Appointment payCallback(Long appointmentId) {
+<span class="fc" id="L108">        Appointment appt = appointmentRepository.findById(appointmentId)</span>
+<span class="pc" id="L109">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;APPOINTMENT_NOT_FOUND&quot;, &quot;挂号单不存在&quot;));</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (&quot;PAID&quot;.equals(appt.getStatus())) {</span>
+<span class="fc" id="L111">            return appt;</span>
+        }
+<span class="pc bpc" id="L113" title="1 of 2 branches missed.">        if (!&quot;PENDING_PAY&quot;.equals(appt.getStatus())) {</span>
+<span class="nc" id="L114">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;当前状态不可支付：&quot; + appt.getStatus());</span>
+        }
+<span class="fc" id="L116">        appt.setStatus(&quot;PAID&quot;);</span>
+<span class="fc" id="L117">        appt.setPaidAt(LocalDateTime.now());</span>
+<span class="fc" id="L118">        Appointment saved = appointmentRepository.save(appt);</span>
+<span class="fc" id="L119">        auditLogService.record(appt.getPatientId(), &quot;PATIENT&quot;, &quot;PAY_APPOINTMENT&quot;, &quot;APPOINTMENT&quot;,</span>
+<span class="fc" id="L120">                appt.getAppointmentNo(), &quot;挂号费支付回调确认&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L121">        return saved;</span>
+    }
+
+    @Transactional
+    public Appointment cancelAppointment(Long patientId, Long appointmentId, String reason) {
+<span class="fc" id="L126">        Appointment appt = appointmentRepository.findById(appointmentId)</span>
+<span class="pc" id="L127">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;APPOINTMENT_NOT_FOUND&quot;, &quot;挂号单不存在&quot;));</span>
+<span class="pc bpc" id="L128" title="1 of 2 branches missed.">        if (!appt.getPatientId().equals(patientId)) {</span>
+<span class="nc" id="L129">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;无权操作他人挂号单&quot;);</span>
+        }
+<span class="pc bpc" id="L131" title="1 of 4 branches missed.">        if (!&quot;PENDING_PAY&quot;.equals(appt.getStatus()) &amp;&amp; !&quot;PAID&quot;.equals(appt.getStatus())) {</span>
+<span class="nc" id="L132">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;当前状态不可退号&quot;);</span>
+        }
+<span class="fc bfc" id="L134" title="All 2 branches covered.">        if (LocalDateTime.now().plusHours(cancelHoursBefore).isAfter(appt.getVisitTime())) {</span>
+<span class="fc" id="L135">            throw new BusinessException(HttpStatus.CONFLICT, &quot;CANCEL_TOO_LATE&quot;, &quot;退号须至少提前 2 小时操作&quot;);</span>
+        }
+<span class="fc" id="L137">        appt.setStatus(&quot;CANCELLED&quot;);</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        appt.setCancelReason(reason == null ? &quot;患者主动退号&quot; : reason);</span>
+<span class="fc" id="L139">        Appointment saved = appointmentRepository.save(appt);</span>
+
+<span class="fc" id="L141">        slotRepository.findById(appt.getSlotId()).ifPresent(slot -&gt; {</span>
+<span class="fc" id="L142">            slot.setRemainingQuota(slot.getRemainingQuota() + 1);</span>
+<span class="fc" id="L143">            slotRepository.save(slot);</span>
+<span class="fc" id="L144">        });</span>
+<span class="fc" id="L145">        auditLogService.record(patientId, &quot;PATIENT&quot;, &quot;CANCEL_APPOINTMENT&quot;, &quot;APPOINTMENT&quot;,</span>
+<span class="fc" id="L146">                appt.getAppointmentNo(), &quot;提前退号成功并释放号源&quot;, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L147">        return saved;</span>
+    }
+
+    @Transactional
+    public Appointment markNoShow(Long operatorId, Long appointmentId) {
+<span class="fc" id="L152">        Appointment appt = appointmentRepository.findById(appointmentId)</span>
+<span class="pc" id="L153">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;APPOINTMENT_NOT_FOUND&quot;, &quot;挂号单不存在&quot;));</span>
+<span class="fc" id="L154">        appt.setStatus(&quot;NO_SHOW&quot;);</span>
+<span class="fc" id="L155">        Appointment saved = appointmentRepository.save(appt);</span>
+
+<span class="fc" id="L157">        User patient = userRepository.findById(appt.getPatientId())</span>
+<span class="pc" id="L158">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;USER_NOT_FOUND&quot;, &quot;患者不存在&quot;));</span>
+<span class="fc" id="L159">        int count = patient.getNoShowCount() + 1;</span>
+<span class="fc" id="L160">        patient.setNoShowCount(count);</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">        if (count &gt;= noShowThreshold) {</span>
+<span class="fc" id="L162">            patient.setBookingLockedUntil(LocalDateTime.now().plusDays(noShowLockDays));</span>
+        }
+<span class="fc" id="L164">        userRepository.save(patient);</span>
+<span class="fc" id="L165">        auditLogService.record(operatorId, &quot;ADMIN&quot;, &quot;MARK_NO_SHOW&quot;, &quot;APPOINTMENT&quot;,</span>
+<span class="fc" id="L166">                appt.getAppointmentNo(), &quot;登记爽约，累计次数=&quot; + count, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L167">        return saved;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

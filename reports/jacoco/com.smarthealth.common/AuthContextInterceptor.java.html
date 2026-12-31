@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthContextInterceptor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.common</a> &gt; <span class="el_source">AuthContextInterceptor.java</span></div><h1>AuthContextInterceptor.java</h1><pre class="source lang-java linenums">package com.smarthealth.common;
+
+import com.smarthealth.model.Role;
+import com.smarthealth.service.AuditLogService;
+import com.smarthealth.service.JwtService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+@Component
+public class AuthContextInterceptor implements HandlerInterceptor {
+
+    public static final String ATTR_PRINCIPAL = &quot;AUTH_PRINCIPAL&quot;;
+
+    private final JwtService jwtService;
+    private final AuditLogService auditLogService;
+
+<span class="fc" id="L20">    public AuthContextInterceptor(JwtService jwtService, AuditLogService auditLogService) {</span>
+<span class="fc" id="L21">        this.jwtService = jwtService;</span>
+<span class="fc" id="L22">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L23">    }</span>
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        if (&quot;OPTIONS&quot;.equalsIgnoreCase(request.getMethod())) {</span>
+<span class="nc" id="L28">            return true;</span>
+        }
+<span class="fc" id="L30">        String path = request.getRequestURI();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (path.equals(&quot;/api/health&quot;)</span>
+<span class="fc bfc" id="L32" title="All 2 branches covered.">                || path.equals(&quot;/api/auth/sms-code&quot;)</span>
+<span class="fc bfc" id="L33" title="All 2 branches covered.">                || path.equals(&quot;/api/auth/patient-login&quot;)</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                || path.equals(&quot;/api/auth/staff-login&quot;)</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">                || path.equals(&quot;/api/drugs&quot;)) {</span>
+<span class="fc" id="L36">            return true;</span>
+        }
+<span class="fc" id="L38">        String authHeader = request.getHeader(&quot;Authorization&quot;);</span>
+<span class="pc bpc" id="L39" title="2 of 4 branches missed.">        if (authHeader == null || !authHeader.startsWith(&quot;Bearer &quot;)) {</span>
+<span class="nc" id="L40">            throw new BusinessException(HttpStatus.UNAUTHORIZED, &quot;UNAUTHORIZED&quot;, &quot;缺少认证令牌，请先登录&quot;);</span>
+        }
+<span class="fc" id="L42">        JwtService.AuthPrincipal principal = jwtService.parseToken(authHeader.substring(7));</span>
+<span class="fc" id="L43">        checkRoleAccess(path, principal);</span>
+<span class="fc" id="L44">        request.setAttribute(ATTR_PRINCIPAL, principal);</span>
+<span class="fc" id="L45">        return true;</span>
+    }
+
+    private void checkRoleAccess(String path, JwtService.AuthPrincipal principal) {
+<span class="fc" id="L49">        Role role = principal.role();</span>
+<span class="fc bfc" id="L50" title="All 4 branches covered.">        if (path.startsWith(&quot;/api/admin/&quot;) &amp;&amp; role != Role.ADMIN) {</span>
+<span class="fc" id="L51">            auditLogService.record(principal.userId(), role.name(), &quot;UNAUTHORIZED_ACCESS&quot;, &quot;ADMIN_API&quot;, path,</span>
+                    &quot;越权访问管理后台接口被拦截&quot;, &quot;DENIED&quot;);
+<span class="fc" id="L53">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;无管理后台访问权限&quot;);</span>
+        }
+<span class="fc bfc" id="L55" title="All 4 branches covered.">        if (path.startsWith(&quot;/api/doctor/&quot;) &amp;&amp; role != Role.DOCTOR) {</span>
+<span class="fc" id="L56">            auditLogService.record(principal.userId(), role.name(), &quot;UNAUTHORIZED_ACCESS&quot;, &quot;DOCTOR_API&quot;, path,</span>
+                    &quot;越权访问医生端接口被拦截&quot;, &quot;DENIED&quot;);
+<span class="fc" id="L58">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;仅执业医生可访问该接口&quot;);</span>
+        }
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">        if (path.startsWith(&quot;/api/pharmacy/prescriptions/&quot;) &amp;&amp; role != Role.PHARMACIST) {</span>
+<span class="nc" id="L61">            auditLogService.record(principal.userId(), role.name(), &quot;UNAUTHORIZED_ACCESS&quot;, &quot;PHARMACIST_API&quot;, path,</span>
+                    &quot;非执业药师尝试审方被拦截&quot;, &quot;DENIED&quot;);
+<span class="nc" id="L63">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;仅执业药师可执行处方审核&quot;);</span>
+        }
+<span class="pc bpc" id="L65" title="1 of 6 branches missed.">        if (path.startsWith(&quot;/api/pharmacy/&quot;) &amp;&amp; role != Role.PHARMACIST &amp;&amp; role != Role.PHARMACY_STAFF) {</span>
+<span class="nc" id="L66">            auditLogService.record(principal.userId(), role.name(), &quot;UNAUTHORIZED_ACCESS&quot;, &quot;PHARMACY_API&quot;, path,</span>
+                    &quot;越权访问药店端接口被拦截&quot;, &quot;DENIED&quot;);
+<span class="nc" id="L68">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;无药店端访问权限&quot;);</span>
+        }
+<span class="pc bpc" id="L70" title="3 of 6 branches missed.">        if (path.startsWith(&quot;/api/compliance/&quot;) &amp;&amp; role != Role.DOCTOR &amp;&amp; role != Role.PHARMACIST) {</span>
+<span class="nc" id="L71">            auditLogService.record(principal.userId(), role.name(), &quot;UNAUTHORIZED_ACCESS&quot;, &quot;COMPLIANCE_API&quot;, path,</span>
+                    &quot;越权访问处方合规审查接口被拦截&quot;, &quot;DENIED&quot;);
+<span class="nc" id="L73">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;FORBIDDEN&quot;, &quot;仅医生与执业药师可触发处方合规审查&quot;);</span>
+        }
+<span class="fc" id="L75">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

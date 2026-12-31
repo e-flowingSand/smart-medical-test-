@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PrescriptionVerification.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.model</a> &gt; <span class="el_source">PrescriptionVerification.java</span></div><h1>PrescriptionVerification.java</h1><pre class="source lang-java linenums">package com.smarthealth.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = &quot;prescription_verifications&quot;)
+<span class="fc" id="L8">public class PrescriptionVerification {</span>
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = &quot;prescription_id&quot;)
+    private Long prescriptionId;
+
+    @Column(name = &quot;rx_code&quot;, nullable = false, length = 64)
+    private String rxCode;
+
+    @Column(name = &quot;pharmacy_staff_id&quot;, nullable = false)
+    private Long pharmacyStaffId;
+
+    @Column(name = &quot;verified_passed&quot;, nullable = false)
+    private boolean verifiedPassed;
+
+    @Column(name = &quot;failure_reason&quot;, length = 64)
+    private String failureReason;
+
+    @Column(name = &quot;submitted_trace_codes&quot;, length = 1000)
+    private String submittedTraceCodes;
+
+<span class="fc" id="L31">    @Column(name = &quot;verified_at&quot;, nullable = false)</span>
+<span class="fc" id="L32">    private LocalDateTime verifiedAt = LocalDateTime.now();</span>
+
+<span class="fc" id="L34">    public Long getId() { return id; }</span>
+<span class="nc" id="L35">    public void setId(Long id) { this.id = id; }</span>
+<span class="nc" id="L36">    public Long getPrescriptionId() { return prescriptionId; }</span>
+<span class="fc" id="L37">    public void setPrescriptionId(Long prescriptionId) { this.prescriptionId = prescriptionId; }</span>
+<span class="nc" id="L38">    public String getRxCode() { return rxCode; }</span>
+<span class="fc" id="L39">    public void setRxCode(String rxCode) { this.rxCode = rxCode; }</span>
+<span class="nc" id="L40">    public Long getPharmacyStaffId() { return pharmacyStaffId; }</span>
+<span class="fc" id="L41">    public void setPharmacyStaffId(Long pharmacyStaffId) { this.pharmacyStaffId = pharmacyStaffId; }</span>
+<span class="nc" id="L42">    public boolean isVerifiedPassed() { return verifiedPassed; }</span>
+<span class="fc" id="L43">    public void setVerifiedPassed(boolean verifiedPassed) { this.verifiedPassed = verifiedPassed; }</span>
+<span class="nc" id="L44">    public String getFailureReason() { return failureReason; }</span>
+<span class="fc" id="L45">    public void setFailureReason(String failureReason) { this.failureReason = failureReason; }</span>
+<span class="nc" id="L46">    public String getSubmittedTraceCodes() { return submittedTraceCodes; }</span>
+<span class="fc" id="L47">    public void setSubmittedTraceCodes(String submittedTraceCodes) { this.submittedTraceCodes = submittedTraceCodes; }</span>
+<span class="nc" id="L48">    public LocalDateTime getVerifiedAt() { return verifiedAt; }</span>
+<span class="nc" id="L49">    public void setVerifiedAt(LocalDateTime verifiedAt) { this.verifiedAt = verifiedAt; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

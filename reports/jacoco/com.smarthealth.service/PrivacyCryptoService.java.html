@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PrivacyCryptoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">PrivacyCryptoService.java</span></div><h1>PrivacyCryptoService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.Cipher;
+import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.regex.Pattern;
+
+@Service
+public class PrivacyCryptoService {
+
+<span class="fc" id="L21">    private static final Pattern PHONE_PATTERN = Pattern.compile(&quot;(?&lt;!\\d)(1[3-9]\\d)(\\d{4})(\\d{4})(?!\\d)&quot;);</span>
+<span class="fc" id="L22">    private static final Pattern ID_CARD_PATTERN = Pattern.compile(&quot;(?&lt;!\\d)(\\d{4})(\\d{10})(\\d{3}[\\dXx])(?!\\d)&quot;);</span>
+    private final byte[] aesKeyBytes;
+<span class="fc" id="L24">    private final SecureRandom secureRandom = new SecureRandom();</span>
+
+<span class="fc" id="L26">    public PrivacyCryptoService(@Value(&quot;${app.security.privacy-aes-key:}&quot;) String configuredKey) {</span>
+<span class="pc bpc" id="L27" title="2 of 4 branches missed.">        String effective = (configuredKey == null || configuredKey.isBlank())</span>
+<span class="nc" id="L28">                ? &quot;LocalDevFallbackAesKey_ChangeEnv&quot;</span>
+<span class="fc" id="L29">                : configuredKey;</span>
+<span class="fc" id="L30">        this.aesKeyBytes = sha256Bytes(effective);</span>
+<span class="fc" id="L31">    }</span>
+
+    public String encrypt(String plaintext) {
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">        if (plaintext == null) {</span>
+<span class="nc" id="L35">            return null;</span>
+        }
+        try {
+<span class="fc" id="L38">            byte[] iv = new byte[12];</span>
+<span class="fc" id="L39">            secureRandom.nextBytes(iv);</span>
+<span class="fc" id="L40">            Cipher cipher = Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;);</span>
+<span class="fc" id="L41">            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(aesKeyBytes, &quot;AES&quot;), new GCMParameterSpec(128, iv));</span>
+<span class="fc" id="L42">            byte[] encrypted = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L43">            ByteBuffer buffer = ByteBuffer.allocate(iv.length + encrypted.length);</span>
+<span class="fc" id="L44">            buffer.put(iv);</span>
+<span class="fc" id="L45">            buffer.put(encrypted);</span>
+<span class="fc" id="L46">            return Base64.getEncoder().encodeToString(buffer.array());</span>
+<span class="nc" id="L47">        } catch (Exception e) {</span>
+<span class="nc" id="L48">            throw new IllegalStateException(&quot;敏感字段加密失败&quot;, e);</span>
+        }
+    }
+
+    public String decrypt(String ciphertext) {
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        if (ciphertext == null) {</span>
+<span class="nc" id="L54">            return null;</span>
+        }
+        try {
+<span class="fc" id="L57">            byte[] decoded = Base64.getDecoder().decode(ciphertext);</span>
+<span class="fc" id="L58">            byte[] iv = Arrays.copyOfRange(decoded, 0, 12);</span>
+<span class="fc" id="L59">            byte[] body = Arrays.copyOfRange(decoded, 12, decoded.length);</span>
+<span class="fc" id="L60">            Cipher cipher = Cipher.getInstance(&quot;AES/GCM/NoPadding&quot;);</span>
+<span class="fc" id="L61">            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(aesKeyBytes, &quot;AES&quot;), new GCMParameterSpec(128, iv));</span>
+<span class="fc" id="L62">            return new String(cipher.doFinal(body), StandardCharsets.UTF_8);</span>
+<span class="nc" id="L63">        } catch (Exception e) {</span>
+<span class="nc" id="L64">            throw new IllegalStateException(&quot;敏感字段解密失败&quot;, e);</span>
+        }
+    }
+
+    public String sha256Hex(String value) {
+<span class="pc bpc" id="L69" title="1 of 2 branches missed.">        byte[] digest = sha256Bytes(value == null ? &quot;&quot; : value);</span>
+<span class="fc" id="L70">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        for (byte b : digest) {</span>
+<span class="fc" id="L72">            sb.append(String.format(&quot;%02x&quot;, b));</span>
+        }
+<span class="fc" id="L74">        return sb.toString();</span>
+    }
+
+    public String hmacSha256Hex(String payload, String secret) {
+        try {
+<span class="pc bpc" id="L79" title="2 of 4 branches missed.">            String effective = (secret == null || secret.isBlank()) ? &quot;LocalDevHmacSecret_ChangeEnv&quot; : secret;</span>
+<span class="fc" id="L80">            Mac mac = Mac.getInstance(&quot;HmacSHA256&quot;);</span>
+<span class="fc" id="L81">            mac.init(new SecretKeySpec(effective.getBytes(StandardCharsets.UTF_8), &quot;HmacSHA256&quot;));</span>
+<span class="fc" id="L82">            byte[] out = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));</span>
+<span class="fc" id="L83">            StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            for (byte b : out) {</span>
+<span class="fc" id="L85">                sb.append(String.format(&quot;%02x&quot;, b));</span>
+            }
+<span class="fc" id="L87">            return sb.toString();</span>
+<span class="nc" id="L88">        } catch (Exception e) {</span>
+<span class="nc" id="L89">            throw new IllegalStateException(&quot;签名计算失败&quot;, e);</span>
+        }
+    }
+
+    public String maskPhone(String phone) {
+<span class="pc bpc" id="L94" title="2 of 4 branches missed.">        if (phone == null || phone.length() &lt; 7) {</span>
+<span class="nc" id="L95">            return &quot;***&quot;;</span>
+        }
+<span class="fc" id="L97">        return phone.substring(0, 3) + &quot;****&quot; + phone.substring(phone.length() - 4);</span>
+    }
+
+    public String maskIdCard(String idCard) {
+<span class="pc bpc" id="L101" title="2 of 4 branches missed.">        if (idCard == null || idCard.length() &lt; 10) {</span>
+<span class="nc" id="L102">            return &quot;****&quot;;</span>
+        }
+<span class="fc" id="L104">        return idCard.substring(0, 4) + &quot;**********&quot; + idCard.substring(idCard.length() - 4);</span>
+    }
+
+    public String maskName(String name) {
+<span class="pc bpc" id="L108" title="2 of 4 branches missed.">        if (name == null || name.isBlank()) {</span>
+<span class="nc" id="L109">            return &quot;*&quot;;</span>
+        }
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">        if (name.length() == 1) {</span>
+<span class="nc" id="L112">            return &quot;*&quot;;</span>
+        }
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (name.length() == 2) {</span>
+<span class="fc" id="L115">            return name.charAt(0) + &quot;*&quot;;</span>
+        }
+<span class="fc" id="L117">        return name.charAt(0) + &quot;*&quot;.repeat(name.length() - 2) + name.charAt(name.length() - 1);</span>
+    }
+
+    public String scrubFreeText(String text) {
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        if (text == null) {</span>
+<span class="nc" id="L122">            return &quot;&quot;;</span>
+        }
+<span class="fc" id="L124">        String scrubbed = PHONE_PATTERN.matcher(text).replaceAll(&quot;$1****$3&quot;);</span>
+<span class="fc" id="L125">        scrubbed = ID_CARD_PATTERN.matcher(scrubbed).replaceAll(&quot;$1**********$3&quot;);</span>
+<span class="fc" id="L126">        return scrubbed;</span>
+    }
+
+    private byte[] sha256Bytes(String value) {
+        try {
+<span class="fc" id="L131">            return MessageDigest.getInstance(&quot;SHA-256&quot;).digest(value.getBytes(StandardCharsets.UTF_8));</span>
+<span class="nc" id="L132">        } catch (Exception e) {</span>
+<span class="nc" id="L133">            throw new IllegalStateException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

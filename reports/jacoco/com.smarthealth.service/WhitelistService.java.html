@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WhitelistService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">SmartHealthPlatform Backend</a> &gt; <a href="index.source.html" class="el_package">com.smarthealth.service</a> &gt; <span class="el_source">WhitelistService.java</span></div><h1>WhitelistService.java</h1><pre class="source lang-java linenums">package com.smarthealth.service;
+
+import com.smarthealth.common.BusinessException;
+import com.smarthealth.model.Role;
+import com.smarthealth.model.User;
+import com.smarthealth.model.WhitelistEntry;
+import com.smarthealth.model.repo.UserRepository;
+import com.smarthealth.model.repo.WhitelistEntryRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+@Service
+public class WhitelistService {
+
+<span class="fc" id="L23">    private static final Pattern ID_CARD_REGEX = Pattern.compile(&quot;^[1-9]\\d{5}(19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$&quot;);</span>
+
+    private final WhitelistEntryRepository whitelistRepository;
+    private final UserRepository userRepository;
+    private final PrivacyCryptoService cryptoService;
+    private final JwtService jwtService;
+    private final AuditLogService auditLogService;
+
+    public WhitelistService(WhitelistEntryRepository whitelistRepository,
+                            UserRepository userRepository,
+                            PrivacyCryptoService cryptoService,
+                            JwtService jwtService,
+<span class="fc" id="L35">                            AuditLogService auditLogService) {</span>
+<span class="fc" id="L36">        this.whitelistRepository = whitelistRepository;</span>
+<span class="fc" id="L37">        this.userRepository = userRepository;</span>
+<span class="fc" id="L38">        this.cryptoService = cryptoService;</span>
+<span class="fc" id="L39">        this.jwtService = jwtService;</span>
+<span class="fc" id="L40">        this.auditLogService = auditLogService;</span>
+<span class="fc" id="L41">    }</span>
+
+    @Transactional
+    public Map&lt;String, Object&gt; verifyPatientRealName(Long userId, String realName, String rawIdCard) {
+<span class="pc bpc" id="L45" title="4 of 8 branches missed.">        if (realName == null || realName.isBlank() || rawIdCard == null || !ID_CARD_REGEX.matcher(rawIdCard.trim()).matches()) {</span>
+<span class="nc" id="L46">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_IDENTITY&quot;, &quot;请输入有效的姓名和 18 位身份证号&quot;);</span>
+        }
+<span class="fc" id="L48">        String normalizedName = realName.trim();</span>
+<span class="fc" id="L49">        String normalizedIdCard = rawIdCard.trim().toUpperCase();</span>
+
+<span class="fc" id="L51">        User user = userRepository.findById(userId)</span>
+<span class="pc" id="L52">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;USER_NOT_FOUND&quot;, &quot;用户不存在&quot;));</span>
+
+<span class="fc" id="L54">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="pc bpc" id="L55" title="3 of 4 branches missed.">        if (user.getVerifyLockedUntil() != null &amp;&amp; now.isBefore(user.getVerifyLockedUntil())) {</span>
+<span class="nc" id="L56">            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;VERIFY_LOCKED&quot;, &quot;实名白名单校验连续失败过多，请 30 分钟后重试&quot;);</span>
+        }
+
+<span class="fc" id="L59">        String idCardHash = cryptoService.sha256Hex(normalizedIdCard);</span>
+<span class="fc" id="L60">        Optional&lt;WhitelistEntry&gt; entryOpt = whitelistRepository</span>
+<span class="fc" id="L61">                .findFirstByEntryTypeAndIdCardHashAndStatus(&quot;PATIENT&quot;, idCardHash, &quot;APPROVED&quot;);</span>
+
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        boolean matched = entryOpt.isPresent()</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">                &amp;&amp; normalizedName.equals(cryptoService.decrypt(entryOpt.get().getRealNameEncrypted()));</span>
+
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        if (!matched) {</span>
+<span class="fc" id="L67">            int fails = user.getVerifyFailCount() + 1;</span>
+<span class="fc" id="L68">            user.setVerifyFailCount(fails);</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">            if (fails &gt;= 5) {</span>
+<span class="fc" id="L70">                user.setVerifyLockedUntil(now.plusMinutes(30));</span>
+            }
+<span class="fc" id="L72">            userRepository.save(user);</span>
+<span class="fc" id="L73">            auditLogService.record(userId, user.getRole().name(), &quot;PATIENT_WHITELIST_VERIFY&quot;, &quot;USER&quot;,</span>
+<span class="fc" id="L74">                    String.valueOf(userId), &quot;患者实名白名单双重校验失败，累计失败=&quot; + fails, &quot;FAILED&quot;);</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">            if (fails &gt;= 5) {</span>
+<span class="fc" id="L76">                throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, &quot;VERIFY_LOCKED&quot;, &quot;连续 5 次未通过实名白名单校验，已锁定 30 分钟&quot;);</span>
+            }
+<span class="fc" id="L78">            throw new BusinessException(HttpStatus.FORBIDDEN, &quot;WHITELIST_MISMATCH&quot;, &quot;姓名与身份证号未匹配医院预置白名单，无法发起问诊&quot;);</span>
+        }
+
+<span class="fc" id="L81">        user.setRealNameEncrypted(cryptoService.encrypt(normalizedName));</span>
+<span class="fc" id="L82">        user.setRealNameMasked(cryptoService.maskName(normalizedName));</span>
+<span class="fc" id="L83">        user.setIdCardEncrypted(cryptoService.encrypt(normalizedIdCard));</span>
+<span class="fc" id="L84">        user.setIdCardHash(idCardHash);</span>
+<span class="fc" id="L85">        user.setIdCardMasked(cryptoService.maskIdCard(normalizedIdCard));</span>
+<span class="fc" id="L86">        user.setVerified(true);</span>
+<span class="fc" id="L87">        user.setVerifyFailCount(0);</span>
+<span class="fc" id="L88">        user.setVerifyLockedUntil(null);</span>
+<span class="fc" id="L89">        userRepository.save(user);</span>
+
+<span class="fc" id="L91">        String refreshedToken = jwtService.generateToken(user.getId(), user.getRole(), true);</span>
+<span class="fc" id="L92">        auditLogService.record(userId, user.getRole().name(), &quot;PATIENT_WHITELIST_VERIFY&quot;, &quot;USER&quot;,</span>
+<span class="fc" id="L93">                String.valueOf(userId), &quot;患者实名白名单校验通过：&quot; + user.getRealNameMasked(), &quot;SUCCESS&quot;);</span>
+
+<span class="fc" id="L95">        Map&lt;String, Object&gt; res = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L96">        res.put(&quot;verified&quot;, true);</span>
+<span class="fc" id="L97">        res.put(&quot;token&quot;, refreshedToken);</span>
+<span class="fc" id="L98">        res.put(&quot;realNameMasked&quot;, user.getRealNameMasked());</span>
+<span class="fc" id="L99">        res.put(&quot;idCardMasked&quot;, user.getIdCardMasked());</span>
+<span class="fc" id="L100">        return res;</span>
+    }
+
+    @Transactional
+    public WhitelistEntry addPatientWhitelist(Long adminId, String realName, String idCard) {
+<span class="pc bpc" id="L105" title="4 of 8 branches missed.">        if (realName == null || realName.isBlank() || idCard == null || !ID_CARD_REGEX.matcher(idCard.trim()).matches()) {</span>
+<span class="nc" id="L106">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_IDENTITY&quot;, &quot;白名单姓名或身份证号格式非法&quot;);</span>
+        }
+<span class="fc" id="L108">        String normalizedId = idCard.trim().toUpperCase();</span>
+<span class="fc" id="L109">        WhitelistEntry entry = new WhitelistEntry();</span>
+<span class="fc" id="L110">        entry.setEntryType(&quot;PATIENT&quot;);</span>
+<span class="fc" id="L111">        entry.setTargetRole(Role.PATIENT);</span>
+<span class="fc" id="L112">        entry.setRealNameEncrypted(cryptoService.encrypt(realName.trim()));</span>
+<span class="fc" id="L113">        entry.setRealNameMasked(cryptoService.maskName(realName.trim()));</span>
+<span class="fc" id="L114">        entry.setIdCardHash(cryptoService.sha256Hex(normalizedId));</span>
+<span class="fc" id="L115">        entry.setStatus(&quot;APPROVED&quot;);</span>
+<span class="fc" id="L116">        entry.setFirstReviewerId(adminId);</span>
+<span class="fc" id="L117">        entry.setSecondReviewerId(adminId);</span>
+<span class="fc" id="L118">        entry.setReviewComment(&quot;医院管理后台导入患者白名单&quot;);</span>
+<span class="fc" id="L119">        WhitelistEntry saved = whitelistRepository.save(entry);</span>
+<span class="fc" id="L120">        auditLogService.record(adminId, &quot;ADMIN&quot;, &quot;ADD_PATIENT_WHITELIST&quot;, &quot;WHITELIST&quot;,</span>
+<span class="fc" id="L121">                String.valueOf(saved.getId()), &quot;导入患者白名单：&quot; + saved.getRealNameMasked(), &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L122">        return saved;</span>
+    }
+
+    @Transactional
+    public WhitelistEntry submitStaffApplication(Long adminId, Role targetRole, String realName, String idCard, String licenseNo) {
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">        if (targetRole == Role.PATIENT) {</span>
+<span class="nc" id="L128">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;INVALID_ROLE&quot;, &quot;专业人员申请不可为患者角色&quot;);</span>
+        }
+<span class="pc bpc" id="L130" title="2 of 4 branches missed.">        if (licenseNo == null || licenseNo.isBlank()) {</span>
+<span class="nc" id="L131">            throw new BusinessException(HttpStatus.BAD_REQUEST, &quot;MISSING_LICENSE&quot;, &quot;专业人员须提供执业证或在职证明编号&quot;);</span>
+        }
+<span class="fc" id="L133">        WhitelistEntry entry = new WhitelistEntry();</span>
+<span class="fc" id="L134">        entry.setEntryType(&quot;STAFF&quot;);</span>
+<span class="fc" id="L135">        entry.setTargetRole(targetRole);</span>
+<span class="fc" id="L136">        entry.setRealNameEncrypted(cryptoService.encrypt(realName.trim()));</span>
+<span class="fc" id="L137">        entry.setRealNameMasked(cryptoService.maskName(realName.trim()));</span>
+<span class="fc" id="L138">        entry.setIdCardHash(cryptoService.sha256Hex(idCard.trim().toUpperCase()));</span>
+<span class="fc" id="L139">        entry.setLicenseNo(licenseNo.trim());</span>
+<span class="fc" id="L140">        entry.setStatus(&quot;PENDING_FIRST&quot;);</span>
+<span class="fc" id="L141">        WhitelistEntry saved = whitelistRepository.save(entry);</span>
+<span class="fc" id="L142">        auditLogService.record(adminId, &quot;ADMIN&quot;, &quot;SUBMIT_STAFF_WHITELIST&quot;, &quot;WHITELIST&quot;,</span>
+<span class="fc" id="L143">                String.valueOf(saved.getId()), &quot;提交专业人员白名单申请：&quot; + targetRole + &quot;/&quot; + saved.getRealNameMasked(), &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L144">        return saved;</span>
+    }
+
+    @Transactional
+    public WhitelistEntry firstReview(Long reviewerId, Long entryId, boolean approved, String comment) {
+<span class="fc" id="L149">        WhitelistEntry entry = getEntry(entryId);</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">        if (!&quot;PENDING_FIRST&quot;.equals(entry.getStatus())) {</span>
+<span class="nc" id="L151">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;仅待初审记录可执行初审&quot;);</span>
+        }
+<span class="fc" id="L153">        entry.setFirstReviewerId(reviewerId);</span>
+<span class="fc" id="L154">        entry.setReviewComment(comment);</span>
+<span class="pc bpc" id="L155" title="1 of 2 branches missed.">        entry.setStatus(approved ? &quot;PENDING_SECOND&quot; : &quot;REVOKED&quot;);</span>
+<span class="fc" id="L156">        entry.setUpdatedAt(LocalDateTime.now());</span>
+<span class="fc" id="L157">        WhitelistEntry saved = whitelistRepository.save(entry);</span>
+<span class="fc" id="L158">        auditLogService.record(reviewerId, &quot;ADMIN&quot;, &quot;WHITELIST_FIRST_REVIEW&quot;, &quot;WHITELIST&quot;,</span>
+<span class="fc" id="L159">                String.valueOf(entryId), &quot;初审结果=&quot; + saved.getStatus() + &quot;，备注=&quot; + comment, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L160">        return saved;</span>
+    }
+
+    @Transactional
+    public WhitelistEntry secondReview(Long reviewerId, Long entryId, boolean approved, String comment) {
+<span class="fc" id="L165">        WhitelistEntry entry = getEntry(entryId);</span>
+<span class="fc bfc" id="L166" title="All 2 branches covered.">        if (!&quot;PENDING_SECOND&quot;.equals(entry.getStatus())) {</span>
+<span class="fc" id="L167">            throw new BusinessException(HttpStatus.CONFLICT, &quot;INVALID_STATUS&quot;, &quot;必须先通过初审才可执行信息科负责人复审&quot;);</span>
+        }
+<span class="fc" id="L169">        entry.setSecondReviewerId(reviewerId);</span>
+<span class="fc" id="L170">        entry.setReviewComment(comment);</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">        entry.setStatus(approved ? &quot;APPROVED&quot; : &quot;REVOKED&quot;);</span>
+<span class="fc" id="L172">        entry.setUpdatedAt(LocalDateTime.now());</span>
+<span class="fc" id="L173">        WhitelistEntry saved = whitelistRepository.save(entry);</span>
+<span class="fc" id="L174">        auditLogService.record(reviewerId, &quot;ADMIN&quot;, &quot;WHITELIST_SECOND_REVIEW&quot;, &quot;WHITELIST&quot;,</span>
+<span class="fc" id="L175">                String.valueOf(entryId), &quot;复审结果=&quot; + saved.getStatus() + &quot;，备注=&quot; + comment, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L176">        return saved;</span>
+    }
+
+    @Transactional
+    public WhitelistEntry revokeOrFreeze(Long adminId, Long entryId, boolean violation, String reason) {
+<span class="fc" id="L181">        WhitelistEntry entry = getEntry(entryId);</span>
+<span class="fc" id="L182">        LocalDateTime now = LocalDateTime.now();</span>
+<span class="pc bpc" id="L183" title="1 of 2 branches missed.">        entry.setStatus(violation ? &quot;FROZEN&quot; : &quot;REVOKED&quot;);</span>
+<span class="fc" id="L184">        entry.setReviewComment(reason);</span>
+<span class="pc bpc" id="L185" title="1 of 2 branches missed.">        if (violation) {</span>
+<span class="fc" id="L186">            entry.setFrozenUntil(now.plusDays(90));</span>
+        }
+<span class="fc" id="L188">        entry.setUpdatedAt(now);</span>
+<span class="fc" id="L189">        WhitelistEntry saved = whitelistRepository.save(entry);</span>
+
+<span class="fc" id="L191">        userRepository.findAll().stream()</span>
+<span class="fc" id="L192">                .filter(u -&gt; entry.getIdCardHash().equals(u.getIdCardHash()))</span>
+<span class="fc" id="L193">                .forEach(u -&gt; {</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                    u.setStatus(violation ? &quot;FROZEN&quot; : &quot;REVOKED&quot;);</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">                    if (violation) {</span>
+<span class="nc" id="L196">                        u.setFrozenUntil(now.plusDays(90));</span>
+                    }
+<span class="nc" id="L198">                    userRepository.save(u);</span>
+<span class="nc" id="L199">                });</span>
+
+<span class="pc bpc" id="L201" title="1 of 2 branches missed.">        auditLogService.record(adminId, &quot;ADMIN&quot;, violation ? &quot;WHITELIST_VIOLATION_FREEZE&quot; : &quot;WHITELIST_REVOKE&quot;,</span>
+<span class="fc" id="L202">                &quot;WHITELIST&quot;, String.valueOf(entryId),</span>
+<span class="pc bpc" id="L203" title="1 of 2 branches missed.">                (violation ? &quot;违规移出白名单并冻结90天：&quot; : &quot;主动注销白名单：&quot;) + reason, &quot;SUCCESS&quot;);</span>
+<span class="fc" id="L204">        return saved;</span>
+    }
+
+    public List&lt;Map&lt;String, Object&gt;&gt; listAllMasked() {
+<span class="nc" id="L208">        return whitelistRepository.findAllByOrderByCreatedAtDesc().stream().map(e -&gt; {</span>
+<span class="nc" id="L209">            Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();</span>
+<span class="nc" id="L210">            m.put(&quot;id&quot;, e.getId());</span>
+<span class="nc" id="L211">            m.put(&quot;entryType&quot;, e.getEntryType());</span>
+<span class="nc" id="L212">            m.put(&quot;targetRole&quot;, e.getTargetRole().name());</span>
+<span class="nc" id="L213">            m.put(&quot;realNameMasked&quot;, e.getRealNameMasked());</span>
+<span class="nc" id="L214">            m.put(&quot;licenseNo&quot;, e.getLicenseNo());</span>
+<span class="nc" id="L215">            m.put(&quot;status&quot;, e.getStatus());</span>
+<span class="nc" id="L216">            m.put(&quot;reviewComment&quot;, e.getReviewComment());</span>
+<span class="nc" id="L217">            m.put(&quot;frozenUntil&quot;, e.getFrozenUntil());</span>
+<span class="nc" id="L218">            m.put(&quot;createdAt&quot;, e.getCreatedAt());</span>
+<span class="nc" id="L219">            return m;</span>
+<span class="nc" id="L220">        }).toList();</span>
+    }
+
+    private WhitelistEntry getEntry(Long entryId) {
+<span class="fc" id="L224">        return whitelistRepository.findById(entryId)</span>
+<span class="pc" id="L225">                .orElseThrow(() -&gt; new BusinessException(HttpStatus.NOT_FOUND, &quot;WHITELIST_NOT_FOUND&quot;, &quot;白名单记录不存在&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
