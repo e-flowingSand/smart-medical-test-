@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:yyj_med;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  security:
+    jwt-secret: unit-test-jwt-secret-key-placeholder-32bytes!
+    privacy-aes-key: UnitTestAesKeyPlaceholder32Bytes
+    rx-sign-secret: unit-test-rx-signature-secret-placeholder
+  deepseek:
+    api-key: ""
+    timeout-seconds: 2

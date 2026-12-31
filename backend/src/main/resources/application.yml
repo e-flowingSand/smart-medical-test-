@@ -1,0 +1,40 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: smart-health-platform
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:yyj_med}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+
+app:
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    privacy-aes-key: ${PRIVACY_AES_KEY:}
+    rx-sign-secret: ${RX_SIGN_SECRET:}
+    token-expire-hours: 24
+  deepseek:
+    api-key: ${DEEPSEEK_API_KEY:}
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}
+    model: ${DEEPSEEK_MODEL:deepseek-chat}
+    timeout-seconds: ${DEEPSEEK_TIMEOUT_SECONDS:30}
+  rules:
+    advance-booking-days: 7
+    cancel-hours-before: 2
+    no-show-threshold: 3
+    no-show-lock-days: 30
+    ai-daily-free-limit: 5
+    ai-max-rounds-per-session: 20
+    rx-valid-hours: 72
