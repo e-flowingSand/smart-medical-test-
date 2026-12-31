@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "mysql": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@berthojoris/mcp-mysql-server",
+        "mysql://root:${DB_PASSWORD}@localhost:3306/yyj_med",
+        "list,read,utility"
+      ],
+      "disabled": false
+    },
+    "git": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-git",
+        "--repository",
+        "/Users/a22343/antigravity/vibecoding实训/SmartHealthPlatform"
+      ],
+      "disabled": false
+    },
+    "deepseek-scout": {
+      "command": "uvx",
+      "args": ["deepseek-scout-mcp@latest"],
+      "env": {
+        "DEEPSEEK_API_KEY": "${DEEPSEEK_API_KEY}"
+      },
+      "disabled": false
+    }
+  }
+}
